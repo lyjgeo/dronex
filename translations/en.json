@@ -80,6 +80,14 @@
   "products.view": "Request Specification",
   "products.quote": "Request Quote",
 
+  "products.catalog.title": "Looking for the full catalog?",
+  "products.catalog.desc": "Get the complete DRONEX product catalog with detailed specifications, applications and reference configurations.",
+  "products.catalog.cta": "Download Full Catalog",
+  "products.note.title": "Looking for a model not listed here?",
+  "products.note.desc": "We source UAV platforms from leading manufacturers in China and Hong Kong — DJI, Autel, JOUAV, XAG and more. Tell us what you need, and we'll find it.",
+  "products.note.cta": "Request a custom quote →",
+  "quote.model": "Specific Model (if any)",
+
   "platforms.eyebrow": "Selected UAV Platforms",
   "platforms.title": "Selected UAV Platforms",
   "platforms.subtitle": "A reference view of UAV platforms and manufacturers relevant to industrial and commercial applications. DRONEX is not an authorized dealer or partner of any listed brand unless explicitly stated.",
