@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="DRONEX provides industrial UAV platforms, payloads and sourcing solutions for surveying, inspection, agriculture, security, emergency response and other commercial applications in the Middle East.">
-<meta name="keywords" content="industrial UAV, UAV supplier, UAV sourcing, drone supplier, industrial drones, VTOL UAV, UAV Middle East, drone supplier Middle East, UAV UAE, UAV Saudi Arabia, UAV Qatar, UAV Oman, UAV Kuwait, UAV Bahrain">
-<title>DRONEX | UAV Supply, Sourcing &amp; Solutions for the Middle East</title>
+<meta name="description" content="DRONEX provides industrial UAV platforms, GCAA/GACA training, and certified pilot placement for the Middle East market.">
+<meta name="keywords" content="industrial UAV, UAV supplier, UAV sourcing, drone supplier, industrial drones, VTOL UAV, UAV Middle East, drone supplier Middle East, GCAA training, GACA training, UAV training, drone pilot placement">
+<title>DRONEX | UAV Supply, Training &amp; Talent Solutions for the Middle East</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,7 +38,7 @@ img{display:block;width:100%;height:100%;object-fit:cover}
 .brand-mark{width:26px;height:26px;position:relative}
 .brand-mark:before,.brand-mark:after{content:"";position:absolute;inset:3px;border:2px solid var(--cyan);transform:rotate(45deg);border-radius:5px}
 .brand-mark:after{inset:9px;border-color:var(--green);transform:rotate(0)}
-.nav-links{display:flex;gap:20px;height:100%;align-items:center}
+.nav-links{display:flex;gap:18px;height:100%;align-items:center}
 .nav-links a{font-size:12px;color:#9db4c0;position:relative}
 .nav-links a:hover,.nav-links a.active{color:#fff}
 .nav-links a.active:after{content:"";position:absolute;height:2px;background:var(--cyan);left:0;right:0;bottom:-28px}
@@ -121,97 +121,61 @@ img{display:block;width:100%;height:100%;object-fit:cover}
 .solution-card li:before{content:"›";position:absolute;left:0;color:var(--cyan);font-weight:700}
 .solution-num{position:absolute;top:16px;right:18px;font-size:11px;color:var(--muted2);letter-spacing:.1em}
 
-.me-section{background:radial-gradient(circle at 80% 30%,rgba(22,217,255,.08),transparent 40%),linear-gradient(135deg,#04111b,#071b29);border-top:1px solid rgba(93,196,231,.12);border-bottom:1px solid rgba(93,196,231,.12)}
-.me-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:26px}
-.me-country{border:1px solid var(--line);padding:16px 12px;text-align:center;background:rgba(7,26,39,.7);transition:.25s}
-.me-country:hover{border-color:var(--cyan);transform:translateY(-3px)}
-.me-country b{display:block;font-size:13px}
-.me-country span{font-size:9px;color:var(--muted2);letter-spacing:.1em;text-transform:uppercase}
-.me-note{margin-top:20px;font-size:11px;color:var(--muted2);line-height:1.7;max-width:820px}
+/* TRAINING */
+.training-section{
+  background:radial-gradient(circle at 80% 20%,rgba(32,245,160,.06),transparent 40%),linear-gradient(135deg,#04111b,#071b29);
+  border-top:1px solid rgba(93,196,231,.12);
+  border-bottom:1px solid rgba(93,196,231,.12);
+}
+.training-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px}
+.training-card{
+  border:1px solid var(--line);background:#071a27;padding:22px;position:relative;overflow:hidden;
+  transition:.3s;display:flex;flex-direction:column;gap:10px;
+}
+.training-card:hover{border-color:rgba(32,245,160,.6);transform:translateY(-3px)}
+.training-card .training-code{
+  font-size:10px;color:var(--green);letter-spacing:.14em;
+}
+.training-card h3{font-size:16px}
+.training-card p{font-size:11px;color:var(--muted);line-height:1.7;flex:1}
+.training-card .training-price{
+  font-size:13px;color:#fff;font-weight:700;margin-top:6px;
+}
+.training-card .training-price span{
+  font-size:10px;color:var(--muted2);font-weight:400;
+}
+.training-card .btn{padding:8px 12px;font-size:10px;justify-content:center}
+.training-note{
+  margin-top:24px;font-size:11px;color:var(--muted2);line-height:1.7;
+}
 
-.why-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px}
-.why-card{border:1px solid var(--line);background:#071a27;padding:22px;position:relative}
-.why-card .why-num{font-size:11px;color:var(--cyan);letter-spacing:.14em}
-.why-card h3{font-size:16px;margin:10px 0 8px}
-.why-card p{font-size:11px;color:var(--muted);line-height:1.7}
+/* CAREERS */
+.careers-section{
+  background:radial-gradient(circle at 20% 30%,rgba(22,217,255,.05),transparent 40%),linear-gradient(135deg,#04111b,#071b29);
+}
+.careers-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:30px}
+.careers-card{
+  border:1px solid var(--line);background:#071a27;padding:28px;position:relative;overflow:hidden;
+}
+.careers-card h3{font-size:19px;margin-bottom:14px}
+.careers-card ul{list-style:none;display:grid;gap:8px;margin-bottom:20px}
+.careers-card li{font-size:12px;color:var(--muted);padding-left:18px;position:relative;line-height:1.6}
+.careers-card li:before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:700}
+.careers-card .btn{width:100%;justify-content:center}
 
-.tech-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.tech-card{min-height:250px;border:1px solid var(--line);background:linear-gradient(150deg,#081d2b,#04111b);position:relative;overflow:hidden;transition:.3s}
-.tech-card:hover{transform:translateY(-4px);border-color:rgba(22,217,255,.7)}
-.tech-image{height:138px;position:relative;overflow:hidden;background:#061824}
-.tech-image img{transition:.5s;filter:saturate(.7) brightness(.75)}
-.tech-card:hover .tech-image img{transform:scale(1.05);filter:saturate(1) brightness(.9)}
-.tech-image:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(4,17,27,.8),transparent 60%)}
-.tech-body{padding:15px}
-.tech-code{color:var(--cyan);font-size:9px;letter-spacing:.14em}
-.tech-body h3{font-size:17px;margin:6px 0}
-.tech-body p{color:var(--muted);font-size:11px;line-height:1.6}
-.swarm-art{position:relative;inset:auto;background:radial-gradient(circle at 25% 35%,rgba(22,217,255,.2),transparent 3%),radial-gradient(circle at 72% 25%,rgba(32,245,160,.2),transparent 3%),linear-gradient(135deg,#06131d,#0a2533)}
-.swarm-art svg{width:100%;height:100%}
+/* ABOUT */
+.about-section{}
 
-.split{display:grid;grid-template-columns:1.2fr .9fr;gap:40px}
-.db-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.db-card{border:1px solid var(--line);background:#071a27;overflow:hidden}
-.db-img{height:120px}
-.db-copy{padding:13px}
-.db-copy h3{font-size:15px}
-.db-copy p{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.5}
-.specs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.spec{font-size:9px;border:1px solid rgba(22,217,255,.18);padding:4px 6px;color:#9fb8c2}
-.intel-list{border-top:1px solid var(--line)}
-.intel-item{display:grid;grid-template-columns:38px 1fr 78px;gap:10px;padding:14px 0;border-bottom:1px solid rgba(93,196,231,.14);align-items:center}
-.intel-num{font-size:23px;color:var(--cyan)}
-.intel-item h4{font-size:12px}
-.intel-item p{font-size:10px;color:var(--muted);margin-top:4px}
-.date{font-size:9px;color:var(--muted2);text-align:right}
-#selected-platforms{background:radial-gradient(circle at 80% 30%,rgba(22,217,255,.05),transparent 40%),linear-gradient(135deg,#04111b,#071b29)}
-#selected-platforms .db-grid{grid-template-columns:repeat(5,1fr)}
+/* CONTACT */
+.contact-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px}
+.contact-card{border:1px solid var(--line);background:#071a27;padding:20px;position:relative;overflow:hidden;transition:.3s}
+.contact-card:hover{border-color:rgba(22,217,255,.6);transform:translateY(-3px)}
+.contact-card h3{font-size:13px;color:#fff;margin-bottom:10px;letter-spacing:.05em;text-transform:uppercase}
+.contact-card p{font-size:12px;color:var(--muted);line-height:1.7}
+.contact-card p a{color:var(--cyan);transition:.2s}
+.contact-card p a:hover{color:#fff}
 
-#evtol-support{background:radial-gradient(circle at 20% 30%,rgba(22,217,255,.06),transparent 40%),linear-gradient(135deg,#04111b,#071b29);border-top:1px solid rgba(93,196,231,.12);border-bottom:1px solid rgba(93,196,231,.12)}
-.evtol-grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:30px}
-.evtol-card{border:1px solid var(--line);background:linear-gradient(150deg,#081d2b,#04111b);display:grid;grid-template-columns:1fr 1.4fr;gap:0;overflow:hidden;transition:.3s}
-.evtol-card:hover{border-color:rgba(22,217,255,.6);transform:translateY(-3px)}
-.evtol-image{min-height:280px;position:relative;overflow:hidden;background:#061824}
-.evtol-image img{transition:.5s;filter:saturate(.75) brightness(.8)}
-.evtol-card:hover .evtol-image img{transform:scale(1.05);filter:saturate(1) brightness(.95)}
-.evtol-image:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(4,17,27,.6))}
-.evtol-body{padding:28px 30px;display:flex;flex-direction:column;gap:10px}
-.evtol-code{color:var(--cyan);font-size:10px;letter-spacing:.14em}
-.evtol-body h3{font-size:22px}
-.evtol-body p{color:var(--muted);font-size:12px;line-height:1.75}
-.evtol-body .product-specs{margin-top:8px}
-.evtol-body .product-specs li{font-size:11px}
-.evtol-body .product-specs li span:last-child{color:#e8f6fb;font-weight:600}
-
-.field-lab-section{background:radial-gradient(circle at 20% 30%,rgba(32,245,160,.06),transparent 40%),linear-gradient(135deg,#04111b,#071b29);border-top:1px solid rgba(93,196,231,.12);border-bottom:1px solid rgba(93,196,231,.12)}
-.field-lab-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px}
-.field-lab-card{border:1px solid var(--line);background:rgba(7,26,39,.75);padding:22px;position:relative;overflow:hidden;transition:.3s}
-.field-lab-card:hover{border-color:rgba(22,217,255,.6);transform:translateY(-3px)}
-.field-lab-card .field-lab-code{font-size:11px;color:var(--green);letter-spacing:.14em;margin-bottom:10px}
-.field-lab-card h3{font-size:16px;margin-bottom:8px}
-.field-lab-card p{font-size:11px;color:var(--muted);line-height:1.7}
-.field-lab-note{margin-top:24px;padding:16px 20px;border-left:3px solid var(--green);background:rgba(32,245,160,.05);font-size:11px;color:var(--muted);line-height:1.7}
-
-.timeline{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:50px}
-.timeline:before{content:"";position:absolute;left:4%;right:4%;top:24px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent)}
-.time{position:relative;padding-top:55px;padding-right:22px}
-.dot{position:absolute;top:17px;left:0;width:15px;height:15px;border:2px solid var(--cyan);border-radius:50%;background:var(--bg);box-shadow:0 0 16px rgba(22,217,255,.6)}
-.time h3{font-size:22px}
-.time h4{font-size:12px;color:var(--cyan);margin:5px 0}
-.time p{font-size:10px;color:var(--muted);line-height:1.6}
-
-.resources{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
-.resource{border:1px solid var(--line);padding:14px 10px;background:#061722;text-align:center;transition:.25s}
-.resource:hover{border-color:var(--cyan);transform:translateY(-3px)}
-.resource strong{display:block;font-size:11px}
-.resource span{font-size:9px;color:var(--muted)}
-.research-stack{display:grid;grid-template-rows:repeat(3,1fr);gap:12px}
-.research-card{border:1px solid var(--line);background:#071a27;padding:19px;position:relative;overflow:hidden}
-.research-card:before{content:"";position:absolute;right:-35px;top:-35px;width:110px;height:110px;border:1px solid rgba(22,217,255,.16);border-radius:50%}
-.research-card .r-code{font-size:9px;color:var(--cyan);letter-spacing:.14em}
-.research-card h3{font-size:16px;margin:6px 0}
-.research-card p{font-size:10px;color:var(--muted);line-height:1.6;max-width:460px}
-
+/* QUOTE FORM */
 .form-wrap{max-width:820px;margin:30px auto 0;border:1px solid var(--line);background:#071a27;padding:30px}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .form-field{display:flex;flex-direction:column;gap:6px}
@@ -222,23 +186,11 @@ img{display:block;width:100%;height:100%;object-fit:cover}
 .form-field textarea{min-height:120px;resize:vertical}
 .form-actions{margin-top:20px;display:flex;gap:12px;flex-wrap:wrap}
 
-.compliance-box{margin-top:24px;border:1px solid var(--line);background:#071a27;padding:24px;border-left:3px solid var(--cyan)}
-.compliance-box h3{font-size:16px;margin-bottom:10px}
-.compliance-box p{font-size:12px;color:var(--muted);line-height:1.8}
-
-.contact-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px}
-.contact-card{border:1px solid var(--line);background:#071a27;padding:20px;position:relative;overflow:hidden;transition:.3s}
-.contact-card:hover{border-color:rgba(22,217,255,.6);transform:translateY(-3px)}
-.contact-card h3{font-size:13px;color:#fff;margin-bottom:10px;letter-spacing:.05em;text-transform:uppercase}
-.contact-card p{font-size:12px;color:var(--muted);line-height:1.7}
-.contact-card p a{color:var(--cyan);transition:.2s}
-.contact-card p a:hover{color:#fff}
-
 .wa-float{position:fixed;right:22px;bottom:22px;z-index:120;width:54px;height:54px;border-radius:50%;background:var(--wa);color:#00131b;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 28px rgba(37,211,102,.35);transition:.25s;font-size:24px}
 .wa-float:hover{transform:scale(1.08)}
 
 footer{padding:40px 0 30px;border-top:1px solid rgba(93,196,231,.12);color:#607b88;font-size:11px}
-.footer-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:30px;margin-bottom:30px}
+.footer-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1.2fr;gap:30px;margin-bottom:30px}
 .footer-col h4{font-size:11px;color:#fff;letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px}
 .footer-col a{display:block;font-size:11px;color:#8ba8b6;padding:4px 0}
 .footer-col a:hover{color:var(--cyan)}
@@ -254,36 +206,20 @@ html[dir="rtl"] .corner.bl{left:auto;right:4%;border-left:none;border-right:1px 
 html[dir="rtl"] .corner.br{right:auto;left:4%;border-right:none;border-left:1px solid}
 html[dir="rtl"] .capability-item{border-right:none;border-left:1px solid rgba(93,196,231,.12);text-align:right}
 html[dir="rtl"] .capability-item:last-child{border-left:none}
-html[dir="rtl"] .product-body,html[dir="rtl"] .solution-card,html[dir="rtl"] .why-card,html[dir="rtl"] .tech-body,html[dir="rtl"] .db-copy,html[dir="rtl"] .intel-item,html[dir="rtl"] .time,html[dir="rtl"] .me-country,html[dir="rtl"] .form-field,html[dir="rtl"] .compliance-box,html[dir="rtl"] .research-card,html[dir="rtl"] .evtol-body,html[dir="rtl"] .field-lab-card,html[dir="rtl"] .contact-card{text-align:right}
-html[dir="rtl"] .solution-card li{padding-left:0;padding-right:14px}
-html[dir="rtl"] .solution-card li:before{left:auto;right:0;content:"‹"}
-html[dir="rtl"] .product-specs li{flex-direction:row-reverse}
-html[dir="rtl"] .product-specs li span:last-child{text-align:left}
-html[dir="rtl"] .spec,html[dir="rtl"] .tech-code,html[dir="rtl"] .product-code,html[dir="rtl"] .why-num,html[dir="rtl"] .intel-num,html[dir="rtl"] .date,html[dir="rtl"] .evtol-code,html[dir="rtl"] .field-lab-code{direction:ltr;unicode-bidi:embed;text-align:left}
-html[dir="rtl"] .me-country span{direction:ltr;unicode-bidi:embed}
-html[dir="rtl"] .footer-grid{grid-template-columns:1.4fr 1fr 1fr 1.2fr}
+html[dir="rtl"] .product-body,html[dir="rtl"] .solution-card,html[dir="rtl"] .training-card,html[dir="rtl"] .careers-card,html[dir="rtl"] .contact-card,html[dir="rtl"] .form-field{text-align:right}
 html[dir="rtl"] .footer-col{text-align:right}
 html[dir="rtl"] .wa-float{right:auto;left:22px}
 
 @media(max-width:1100px){
   .hero-content{width:66%}
-  .tech-grid{grid-template-columns:repeat(2,1fr)}
   .product-grid{grid-template-columns:repeat(2,1fr)}
   .solutions-grid{grid-template-columns:repeat(2,1fr)}
-  .why-grid{grid-template-columns:repeat(2,1fr)}
-  .me-grid{grid-template-columns:repeat(3,1fr)}
-  .db-grid{grid-template-columns:repeat(2,1fr)}
-  #selected-platforms .db-grid{grid-template-columns:repeat(2,1fr)}
-  .resources{grid-template-columns:repeat(4,1fr)}
-  .split{grid-template-columns:1fr}
-  .footer-grid{grid-template-columns:1fr 1fr}
-  .nav-links{gap:14px}
-  .nav-links a{font-size:11px}
+  .training-grid{grid-template-columns:repeat(2,1fr)}
+  .careers-grid{grid-template-columns:1fr}
   .capability-inner.capability-6{grid-template-columns:repeat(3,1fr)}
-  .field-lab-grid{grid-template-columns:repeat(2,1fr)}
-  .evtol-card{grid-template-columns:1fr}
-  .evtol-image{min-height:220px}
-  .contact-grid{grid-template-columns:repeat(2,1fr)}
+  .footer-grid{grid-template-columns:1fr 1fr 1fr}
+  .nav-links{gap:12px}
+  .nav-links a{font-size:11px}
 }
 @media(max-width:760px){
   .nav{height:64px}
@@ -297,30 +233,19 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
   .capability-inner,.capability-inner.capability-6{grid-template-columns:1fr}
   .capability-item{border-right:none;border-bottom:1px solid rgba(93,196,231,.12);padding:18px 20px}
   .capability-item:last-child{border-bottom:none}
-  .tech-grid,.product-grid,.solutions-grid,.why-grid,.db-grid{grid-template-columns:1fr}
-  #selected-platforms .db-grid{grid-template-columns:1fr}
-  .me-grid{grid-template-columns:repeat(2,1fr)}
-  .timeline{grid-template-columns:1fr;gap:25px}
-  .timeline:before{display:none}
-  .time{padding:0 0 0 32px}
-  .dot{left:0;top:2px}
-  .resources{grid-template-columns:repeat(2,1fr)}
+  .product-grid,.solutions-grid,.training-grid{grid-template-columns:1fr}
+  .careers-grid{grid-template-columns:1fr}
   .form-grid{grid-template-columns:1fr}
   .footer-grid{grid-template-columns:1fr}
   .footer-bottom{flex-direction:column;align-items:flex-start}
   .wa-float{right:14px;bottom:14px}
-  .field-lab-grid{grid-template-columns:1fr}
-  .evtol-image{min-height:180px}
-  .evtol-body{padding:20px}
-  .evtol-body h3{font-size:18px}
-  .contact-grid{grid-template-columns:1fr}
-  html[dir="rtl"] .wa-float{left:14px;right:auto}
 }
 </style>
 </head>
 
 <body>
 
+<!-- ============ HEADER ============ -->
 <header class="nav">
   <div class="container nav-inner">
     <a class="brand" href="#home">
@@ -332,8 +257,9 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
       <a class="active" href="#home" data-i18n="nav.home">Home</a>
       <a href="#products" data-i18n="nav.products">Products</a>
       <a href="#solutions" data-i18n="nav.solutions">Solutions</a>
+      <a href="#training" data-i18n="nav.training">Training</a>
+      <a href="#careers" data-i18n="nav.careers">Careers</a>
       <a href="#technology" data-i18n="nav.technology">Technology</a>
-      <a href="#field-lab" data-i18n="nav.field">Field Lab</a>
       <a href="#resources" data-i18n="nav.resources">Resources</a>
       <a href="#about" data-i18n="nav.about">About</a>
       <a href="#contact" data-i18n="nav.contact">Contact</a>
@@ -355,6 +281,7 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
 
 <main id="home">
 
+<!-- ============ HERO ============ -->
 <section class="hero" id="home-hero">
   <div class="hero-media">
     <img src="./assets/hero.jpg" alt="Industrial UAV in flight">
@@ -364,15 +291,15 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
 
   <div class="container">
     <div class="hero-content">
-      <div class="eyebrow" data-i18n="hero.eyebrow">Industrial UAV Supply &amp; Sourcing</div>
-      <h1 data-i18n="hero.title">UAV Supply, Sourcing &amp; Solutions for the Middle East</h1>
+      <div class="eyebrow" data-i18n="hero.eyebrow">UAV Supply, Training &amp; Talent</div>
+      <h1 data-i18n="hero.title">UAV Supply, Training &amp; Talent Solutions for the Middle East</h1>
       <p data-i18n="hero.subtitle">
-        Industrial UAV platforms, payloads and sourcing solutions for surveying,
-        inspection, agriculture, security, emergency response and other commercial application.
+        Industrial UAV platforms, GCAA/GACA training, and certified pilot placement —
+        connecting China's UAV supply chain with the Middle East market.
       </p>
       <div class="cta-row">
-        <a class="btn primary" href="#quote" data-i18n="hero.cta.quote">Request a Quote</a>
-        <a class="btn" href="#products" data-i18n="hero.cta.products">View Products</a>
+        <a class="btn primary" href="#products" data-i18n="hero.cta.products">View Products</a>
+        <a class="btn" href="#training" data-i18n="hero.cta.training">Explore Training</a>
       </div>
       <div class="hero-contact">
         <a href="#" data-config="TELEGRAM_HANDLE" target="_blank" rel="noopener">Telegram: @lyjgeo</a>
@@ -385,6 +312,7 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
   </div>
 </section>
 
+<!-- ============ CAPABILITY STRIP ============ -->
 <section class="capability-strip">
   <div class="container capability-inner capability-6">
     <div class="capability-item">
@@ -400,12 +328,12 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
       <span data-i18n="cap.multibrand.sub">Platform Selection</span>
     </div>
     <div class="capability-item">
-      <b data-i18n="cap.selection">Product Selection</b>
-      <span data-i18n="cap.selection.sub">Application Matching</span>
+      <b data-i18n="cap.training">GCAA/GACA Training</b>
+      <span data-i18n="cap.training.sub">Certification</span>
     </div>
     <div class="capability-item">
-      <b data-i18n="cap.support">Technical Support</b>
-      <span data-i18n="cap.support.sub">Documentation</span>
+      <b data-i18n="cap.talent">Pilot Placement</b>
+      <span data-i18n="cap.talent.sub">China–Middle East</span>
     </div>
     <div class="capability-item">
       <b data-i18n="cap.global">Global Supply</b>
@@ -413,6 +341,7 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
     </div>
   </div>
 </section>
+
 <!-- ============ PRODUCTS ============ -->
 <section class="section" id="products">
   <div class="container">
@@ -424,7 +353,6 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
 
     <div class="product-grid">
 
-      <!-- 01 DJI Matrice 4T -->
       <article class="product-card" id="product-matrice-4t">
         <div class="product-image"><img src="./assets/inspection.jpg" alt="DJI Matrice 4T"></div>
         <div class="product-body">
@@ -449,7 +377,6 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
         </div>
       </article>
 
-      <!-- 02 Autel EVO Max 4T -->
       <article class="product-card" id="product-evo-max-4t">
         <div class="product-image"><img src="./assets/ai-vision.jpg" alt="Autel EVO Max 4T"></div>
         <div class="product-body">
@@ -474,7 +401,6 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
         </div>
       </article>
 
-      <!-- 03 DJI Mavic 3E -->
       <article class="product-card" id="product-mavic-3e">
         <div class="product-image"><img src="./assets/mapping.jpg" alt="DJI Mavic 3E"></div>
         <div class="product-body">
@@ -499,7 +425,6 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
         </div>
       </article>
 
-      <!-- 04 DJI Agras T50 -->
       <article class="product-card" id="product-agras-t50">
         <div class="product-image"><img src="./assets/agriculture.jpg" alt="DJI Agras T50"></div>
         <div class="product-body">
@@ -524,7 +449,6 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
         </div>
       </article>
 
-      <!-- 05 Autel Dragonfish VTOL -->
       <article class="product-card" id="product-dragonfish">
         <div class="product-image"><img src="./assets/delivery.jpg" alt="Autel Dragonfish VTOL"></div>
         <div class="product-body">
@@ -549,7 +473,6 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
         </div>
       </article>
 
-      <!-- 06 YOOX T45 -->
       <article class="product-card" id="product-yoox-t45">
         <div class="product-image"><img src="./assets/inspection.jpg" alt="YOOX T45 Heavy-Lift UAV"></div>
         <div class="product-body">
@@ -574,7 +497,6 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
         </div>
       </article>
 
-      <!-- 07 Alpha Dragonfish Nest (Featured) -->
       <article class="product-card product-card-custom" id="product-dragonfish-nest">
         <div class="product-body">
           <div class="product-code">FEATURED / AUTOMATED NEST</div>
@@ -595,7 +517,6 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
         </div>
       </article>
 
-      <!-- 08 Custom UAV Sourcing -->
       <article class="product-card product-card-custom" id="product-custom">
         <div class="product-body">
           <div class="product-code">07 / CUSTOM SOURCING</div>
@@ -609,27 +530,18 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
 
     </div>
 
-       <!-- Model not listed? -->
     <div class="product-note">
       <p>
-        <strong data-i18n="products.note.title">Looking for a model not listed here?</strong>
-        <span data-i18n="products.note.desc">We source UAV platforms from leading manufacturers in China and Hong Kong — DJI, Autel, JOUAV, XAG and more. Tell us what you need, and we'll find it.</span>
-        <a href="#quote" data-i18n="products.note.cta">Request a custom quote →</a>
+        <strong>Looking for a model not listed here?</strong>
+        We source UAV platforms from leading manufacturers in China and Hong Kong — DJI, Autel, JOUAV, XAG and more. Tell us what you need, and we'll find it.
+        <a href="#quote">Request a custom quote →</a>
       </p>
-    </div>
-
-    <!-- Catalog download -->
-    <div class="catalog-download-box">
-      <div class="catalog-copy">
-        <h3>Looking for the full catalog?</h3>
-        <p>Get the complete DRONEX product catalog with detailed specifications, applications and reference configurations.</p>
-      </div>
-      <a class="btn primary" href="#quote">Request Full Catalog</a>
     </div>
 
   </div>
 </section>
 
+<!-- ============ SOLUTIONS ============ -->
 <section class="section" id="solutions">
   <div class="container">
     <div class="eyebrow" data-i18n="solutions.eyebrow">UAV Solutions</div>
@@ -652,7 +564,7 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
       <article class="solution-card">
         <span class="solution-num">02</span>
         <h3 data-i18n="solutions.survey">Surveying &amp; Mapping</h3>
-        <p data-i18n="solutions.survey.desc">UAV platforms and payload configuration for surveying, mapping, construction and mining.</p>
+        <p data-i18n="solutions.survey.desc">UAV platforms and payload configurations for surveying, mapping, construction and mining.</p>
         <ul>
           <li data-i18n="solutions.survey.1">Topographic mapping</li>
           <li data-i18n="solutions.survey.2">Photogrammetry</li>
@@ -723,62 +635,95 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
   </div>
 </section>
 
-<section class="section me-section" id="middle-east">
+<!-- ============ TRAINING ============ -->
+<section class="section training-section" id="training">
   <div class="container">
-    <div class="eyebrow" data-i18n="me.eyebrow">Middle East</div>
-    <h2 class="section-title" data-i18n="me.title">Built for the Middle East Market</h2>
-    <p class="section-subtitle" data-i18n="me.subtitle">
-      DRONEX works with customers seeking industrial UAV platforms and sourcing
-      solutions across the Middle East.
+    <div class="eyebrow" data-i18n="training.eyebrow">Training &amp; Certification</div>
+    <h2 class="section-title" data-i18n="training.title">UAV Training &amp; Certification</h2>
+    <p class="section-subtitle" data-i18n="training.subtitle">
+      Online courses for GCAA (UAE) and GACA (Saudi) drone regulations, plus industry application training for Middle East operators.
     </p>
 
-    <div class="me-grid">
-      <div class="me-country"><b>UAE</b><span>Target Market</span></div>
-      <div class="me-country"><b>Saudi Arabia</b><span>Target Market</span></div>
-      <div class="me-country"><b>Qatar</b><span>Target Market</span></div>
-      <div class="me-country"><b>Oman</b><span>Target Market</span></div>
-      <div class="me-country"><b>Kuwait</b><span>Target Market</span></div>
-      <div class="me-country"><b>Bahrain</b><span>Target Market</span></div>
+    <div class="training-grid">
+
+      <article class="training-card">
+        <div class="training-code">01 / REGULATIONS</div>
+        <h3 data-i18n="training.gcaa.title">GCAA Drone Regulations (UAE)</h3>
+        <p data-i18n="training.gcaa.desc">Complete overview of UAE drone regulations, registration, UOA application, and commercial operating requirements.</p>
+        <div class="training-price">$99 <span>USD</span></div>
+        <a class="btn primary" href="#quote" data-i18n="training.enroll">Enroll Now</a>
+      </article>
+
+      <article class="training-card">
+        <div class="training-code">02 / REGULATIONS</div>
+        <h3 data-i18n="training.gaca.title">GACA Drone Regulations (Saudi Arabia)</h3>
+        <p data-i18n="training.gaca.desc">Saudi Arabia drone regulations under GACAR Part 107 — Open and Specific categories, Remote ID, and pilot certification.</p>
+        <div class="training-price">$99 <span>USD</span></div>
+        <a class="btn primary" href="#quote" data-i18n="training.enroll">Enroll Now</a>
+      </article>
+
+      <article class="training-card">
+        <div class="training-code">03 / APPLICATIONS</div>
+        <h3 data-i18n="training.apps.title">Industrial UAV Applications</h3>
+        <p data-i18n="training.apps.desc">Practical training for inspection, surveying, agriculture and security UAV missions in Middle East operating conditions.</p>
+        <div class="training-price">$199 <span>USD</span></div>
+        <a class="btn primary" href="#quote" data-i18n="training.enroll">Enroll Now</a>
+      </article>
+
+      <article class="training-card">
+        <div class="training-code">04 / ENTERPRISE</div>
+        <h3 data-i18n="training.enterprise.title">Enterprise Training</h3>
+        <p data-i18n="training.enterprise.desc">Customized training programs for oil &amp; gas, power, construction and government teams in the Gulf region.</p>
+        <div class="training-price">Custom <span>Quote</span></div>
+        <a class="btn primary" href="#quote" data-i18n="training.contact">Contact Us</a>
+      </article>
+
     </div>
 
-    <p class="me-note" data-i18n="me.note">
-      Serving customers across the Middle East through international supply channels.
-      DRONEX does not claim local offices, warehouses or operations in these countries
-      unless explicitly stated.
+    <p class="training-note" data-i18n="training.note">
+      All courses are delivered online with English and Arabic subtitles. Certificate of completion provided.
     </p>
   </div>
 </section>
 
-<section class="section" id="why-dronex">
+<!-- ============ CAREERS ============ -->
+<section class="section careers-section" id="careers">
   <div class="container">
-    <div class="eyebrow" data-i18n="why.eyebrow">Why DRONEX</div>
-    <h2 class="section-title" data-i18n="why.title">Why DRONEX</h2>
+    <div class="eyebrow" data-i18n="careers.eyebrow">Talent &amp; Careers</div>
+    <h2 class="section-title" data-i18n="careers.title">UAV Talent &amp; Careers</h2>
+    <p class="section-subtitle" data-i18n="careers.subtitle">
+      Connecting certified Chinese UAV pilots with Middle East employers — and helping Middle East operators build skilled local teams.
+    </p>
 
-    <div class="why-grid">
-      <article class="why-card">
-        <div class="why-num">01</div>
-        <h3 data-i18n="why.china">China UAV Supply Chain</h3>
-        <p data-i18n="why.china.desc">Access to UAV products and manufacturing resources across China's industrial supply chain.</p>
+    <div class="careers-grid">
+
+      <article class="careers-card">
+        <h3 data-i18n="careers.pilots.title">For Chinese UAV Pilots</h3>
+        <ul>
+          <li data-i18n="careers.pilots.1">GCAA / GACA certification training</li>
+          <li data-i18n="careers.pilots.2">Job placement in UAE, Saudi Arabia, Qatar</li>
+          <li data-i18n="careers.pilots.3">Relocation and visa support</li>
+          <li data-i18n="careers.pilots.4">Pre-departure cultural training</li>
+        </ul>
+        <a class="btn primary" href="#quote" data-i18n="careers.pilots.cta">Apply as Pilot</a>
       </article>
-      <article class="why-card">
-        <div class="why-num">02</div>
-        <h3 data-i18n="why.multibrand">Multi-Brand Sourcing</h3>
-        <p data-i18n="why.multibrand.desc">Source suitable UAV platforms and payloads according to application and budget requirements.</p>
+
+      <article class="careers-card">
+        <h3 data-i18n="careers.employers.title">For Middle East Employers</h3>
+        <ul>
+          <li data-i18n="careers.employers.1">Access to certified Chinese UAV pilots</li>
+          <li data-i18n="careers.employers.2">Custom training for local teams</li>
+          <li data-i18n="careers.employers.3">Recruitment and onboarding support</li>
+          <li data-i18n="careers.employers.4">Long-term talent pipeline</li>
+        </ul>
+        <a class="btn primary" href="#quote" data-i18n="careers.employers.cta">Hire Pilots</a>
       </article>
-      <article class="why-card">
-        <div class="why-num">03</div>
-        <h3 data-i18n="why.selection">Flexible Product Selection</h3>
-        <p data-i18n="why.selection.desc">From commercial multirotors to VTOL and specialized industrial platforms.</p>
-      </article>
-      <article class="why-card">
-        <div class="why-num">04</div>
-        <h3 data-i18n="why.support">Technical Support</h3>
-        <p data-i18n="why.support.desc">Product selection, technical documentation and configuration support.</p>
-      </article>
+
     </div>
   </div>
 </section>
 
+<!-- ============ TECHNOLOGY ============ -->
 <section class="section" id="technology">
   <div class="container">
     <div class="eyebrow" data-i18n="tech.eyebrow">UAV Technology</div>
@@ -866,85 +811,32 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
   </div>
 </section>
 
-<section class="section field-lab-section" id="field-lab">
+<!-- ============ ABOUT ============ -->
+<section class="section" id="about">
   <div class="container">
-    <div class="eyebrow" data-i18n="field.eyebrow">DRONEX Field Lab</div>
-    <h2 class="section-title" data-i18n="field.title">DRONEX Field Lab</h2>
-    <p class="section-subtitle" data-i18n="field.subtitle">
-      Real-world UAV testing, demonstrations and technical evaluation.
+    <div class="eyebrow" data-i18n="about.eyebrow">About</div>
+    <h2 class="section-title" data-i18n="about.title">About DRONEX</h2>
+    <p class="section-subtitle" data-i18n="about.body">
+      DRONEX connects China's UAV supply chain with the Middle East market through three services:
+      UAV platforms, GCAA/GACA training, and certified pilot placement.
+    </p>
+    <p class="section-subtitle" style="margin-top:16px" data-i18n="about.suppliers">
+      We work with manufacturing partners in China and Hong Kong, including Alpha Manufacturing Trading Limited, an ODM manufacturer focused on high-end industrial UAV systems.
     </p>
 
-    <div class="field-lab-grid">
-      <article class="field-lab-card"><div class="field-lab-code">01</div><h3 data-i18n="field.tests">Field Tests</h3><p data-i18n="field.tests.desc">Real-world UAV flight tests, endurance tests and environmental evaluation.</p></article>
-      <article class="field-lab-card"><div class="field-lab-code">02</div><h3 data-i18n="field.payload">Payload Demonstrations</h3><p data-i18n="field.payload.desc">Payload integration and demonstration for EO/IR, LiDAR, mapping and custom sensors.</p></article>
-      <article class="field-lab-card"><div class="field-lab-code">03</div><h3 data-i18n="field.ops">UAV Operations</h3><p data-i18n="field.ops.desc">Operational demonstrations for surveying, inspection, agriculture and security missions.</p></article>
-      <article class="field-lab-card"><div class="field-lab-code">04</div><h3 data-i18n="field.tech">Technical Testing</h3><p data-i18n="field.tech.desc">VTOL transition, endurance, high-temperature and desert-environment testing.</p></article>
-    </div>
-
-    <div class="field-lab-note">
-      <span data-i18n="field.note">Field Lab — Coming Soon. Real test videos and reports will be published as they become available.</span>
+    <div class="compliance-box" style="margin-top:30px">
+      <h3 data-i18n="compliance.title">UAV Regulatory Note</h3>
+      <p data-i18n="compliance.body">
+        UAV regulations vary by country, application and operating environment.
+        DRONEX can provide available product specifications and technical documentation
+        to support customer evaluation. Customers are responsible for obtaining
+        required local approvals, registrations and operating permissions.
+      </p>
     </div>
   </div>
 </section>
 
-<section class="section" id="resources">
-  <div class="container">
-    <div class="eyebrow" data-i18n="resources.eyebrow">Resources</div>
-    <h2 class="section-title" data-i18n="resources.title">UAV Resources</h2>
-    <p class="section-subtitle" data-i18n="resources.subtitle">
-      Technology, autonomous flight, AI vision, mapping, agriculture and industry trends.
-    </p>
-
-    <div class="split" style="margin-top:30px">
-      <div>
-        <div class="eyebrow">Latest Intelligence</div>
-        <h3 style="font-size:25px;margin:7px 0 20px">Research &amp; Trends</h3>
-        <div class="intel-list">
-          <article class="intel-item"><div class="intel-num">01</div><div><h4>How AI Gives Drone a “Brain”</h4><p>Perception, prediction and autonomous decision loops.</p></div><div class="date">JUN 2026</div></article>
-          <article class="intel-item"><div class="intel-num">02</div><div><h4>From GPS Navigation to Autonomous Flight</h4><p>SLAM, VIO and onboard computing beyond GNSS.</p></div><div class="date">MAY 2026</div></article>
-          <article class="intel-item"><div class="intel-num">03</div><div><h4>Swarm Intelligence Explained</h4><p>Coordination, task allocation and conflict avoidance.</p></div><div class="date">APR 2026</div></article>
-          <article class="intel-item"><div class="intel-num">04</div><div><h4>What Will the Intelligent Sky Look Like?</h4><p>Airspace, autonomy and connected aerial infrastructure.</p></div><div class="date">MAR 2026</div></article>
-        </div>
-      </div>
-      <div>
-        <div class="eyebrow">Research Tracks</div>
-        <h3 style="font-size:25px;margin:7px 0 20px">Technical References</h3>
-        <div class="research-stack">
-          <article class="research-card"><div class="r-code">RESEARCH 01 / FLIGHT STACKS</div><h3>PX4 &amp; ArduPilot Architecture</h3><p>Study estimators, controllers, mission logic, hardware interfaces and companion-computer integration.</p></article>
-          <article class="research-card"><div class="r-code">RESEARCH 02 / COMMUNICATION</div><h3>MAVLink &amp; Ground Control</h3><p>Explore how commands, telemetry, missions and parameters move between aircraft, onboard systems and ground stations.</p></article>
-          <article class="research-card"><div class="r-code">RESEARCH 03 / AUTONOMY</div><h3>AI Navigation &amp; Multi-Agent Systems</h3><p>Compare onboard perception, obstacle avoidance, dynamic planning and coordinated autonomy across multiple aircraft.</p></article>
-        </div>
-      </div>
-    </div>
-
-    <div style="margin-top:50px">
-      <div class="eyebrow">The Future Sky</div>
-      <h3 style="font-size:25px;margin:7px 0 20px">A Timeline of Autonomous Flight</h3>
-      <div class="timeline">
-        <article class="time"><i class="dot"></i><h3>2020</h3><h4>GPS Drone Era</h4><p>Remote piloting, waypoint navigation and increasingly capable imaging systems.</p></article>
-        <article class="time"><i class="dot"></i><h3>2025</h3><h4>AI Flight Era</h4><p>Perception, automatic avoidance and onboard intelligence move into mainstream UAVs.</p></article>
-        <article class="time"><i class="dot"></i><h3>2030</h3><h4>Autonomous Sky Network</h4><p>Many aircraft share data, missions and constraints across connected airspace.</p></article>
-        <article class="time"><i class="dot"></i><h3>2040</h3><h4>Intelligent Airspace</h4><p>Aircraft, infrastructure and software coordinate continuously in a digital sky.</p></article>
-        <article class="time"><i class="dot"></i><h3>2050+</h3><h4>Sky as Infrastructure</h4><p>Autonomous aerial networks become a normal layer of transportation and sensing.</p></article>
-      </div>
-    </div>
-
-    <div style="margin-top:50px">
-      <div class="eyebrow">Tech Resources</div>
-      <h3 style="font-size:25px;margin:7px 0 20px">Technical Resources &amp; References</h3>
-      <div class="resources">
-        <a class="resource" href="https://px4.io/" target="_blank" rel="noopener"><strong>PX4</strong><span>Autopilot</span></a>
-        <a class="resource" href="https://ardupilot.org/" target="_blank" rel="noopener"><strong>ArduPilot</strong><span>Autopilot</span></a>
-        <a class="resource" href="https://mavlink.io/" target="_blank" rel="noopener"><strong>MAVLink</strong><span>Protocol</span></a>
-        <a class="resource" href="https://qgroundcontrol.com/" target="_blank" rel="noopener"><strong>QGroundControl</strong><span>GCS</span></a>
-        <a class="resource" href="https://www.skydio.com/skydio-autonomy" target="_blank" rel="noopener"><strong>Skydio Autonomy</strong><span>AI Navigation</span></a>
-        <a class="resource" href="https://www.anduril.com/" target="_blank" rel="noopener"><strong>Anduril Lattice</strong><span>Autonomy</span></a>
-        <a class="resource" href="https://wing.com/" target="_blank" rel="noopener"><strong>Wing</strong><span>Delivery</span></a>
-      </div>
-    </div>
-  </div>
-</section>
-
+<!-- ============ REQUEST A QUOTE ============ -->
 <section class="section" id="quote">
   <div class="container">
     <div class="eyebrow" data-i18n="quote.eyebrow">Request a Quote</div>
@@ -988,11 +880,14 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
             <option>Autel Dragonfish VTOL</option>
             <option>YOOX T45</option>
             <option>Alpha Dragonfish Nest</option>
+            <option>GCAA Training</option>
+            <option>GACA Training</option>
+            <option>Enterprise Training</option>
+            <option>Pilot Placement</option>
             <option>Custom UAV Sourcing</option>
             <option>Other</option>
           </select>
         </div>
-
         <div class="form-field">
           <label for="q-model" data-i18n="quote.model">Specific Model (if any)</label>
           <input id="q-model" name="model" type="text" placeholder="e.g., DJI Matrice 350 RTK">
@@ -1017,38 +912,13 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
   </div>
 </section>
 
-<section class="section" id="about">
-  <div class="container">
-    <div class="eyebrow" data-i18n="about.eyebrow">About</div>
-    <h2 class="section-title" data-i18n="about.title">About DRONEX</h2>
-    <p class="section-subtitle" data-i18n="about.body">
-      DRONEX is focused on connecting customers with industrial UAV platforms,
-      payloads and sourcing capabilities across China and international supply channels.
-    </p>
-    <p class="section-subtitle" style="margin-top:16px" data-i18n="about.suppliers">
-      DRONEX works with manufacturing partners and suppliers in China and Hong Kong,
-      including Alpha Manufacturing Trading Limited, an ODM manufacturer focused on
-      high-end industrial UAV systems.
-    </p>
-
-    <div class="compliance-box" style="margin-top:30px">
-      <h3 data-i18n="compliance.title">UAV Regulatory Note</h3>
-      <p data-i18n="compliance.body">
-        UAV regulations vary by country, application and operating environment.
-        DRONEX can provide available product specifications and technical documentation
-        to support customer evaluation. Customers are responsible for obtaining
-        required local approvals, registrations and operating permissions.
-      </p>
-    </div>
-  </div>
-</section>
-
+<!-- ============ CONTACT ============ -->
 <section class="section" id="contact">
   <div class="container">
     <div class="eyebrow" data-i18n="contact.eyebrow">Contact</div>
     <h2 class="section-title" data-i18n="contact.title">Contact DRONEX</h2>
     <p class="section-subtitle" data-i18n="contact.subtitle">
-      Business inquiry,  technical inquiry or request a quote.
+      Business inquiry, technical inquiry or request a quote.
     </p>
 
     <div class="contact-grid">
@@ -1070,7 +940,7 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
       </article>
       <article class="contact-card">
         <h3 data-i18n="contact.location">Location</h3>
-        <p data-config="COMPANY_LOCATION">China / Cheng Du</p>
+        <p data-config="COMPANY_LOCATION">China / Hong Kong</p>
       </article>
     </div>
   </div>
@@ -1078,6 +948,7 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
 
 </main>
 
+<!-- ============ FOOTER ============ -->
 <footer>
   <div class="container">
     <div class="footer-grid">
@@ -1087,28 +958,33 @@ html[dir="rtl"] .wa-float{right:auto;left:22px}
           <span>DRONEX</span>
         </div>
         <p data-i18n="footer.tagline" style="color:#8ba8b6;line-height:1.7">
-          UAV Supply, Sourcing &amp; Solutions for the Middle East
+          UAV Supply, Training &amp; Talent Solutions for the Middle East
         </p>
       </div>
 
       <div class="footer-col">
-        <h4>Products</h4>
+        <h4 data-i18n="footer.products">Products</h4>
         <a href="#products" data-i18n="nav.products">Products</a>
         <a href="#solutions" data-i18n="nav.solutions">Solutions</a>
         <a href="#technology" data-i18n="nav.technology">Technology</a>
-        <a href="#field-lab" data-i18n="nav.field">Field Lab</a>
-      </div>
-
-      <div class="footer-col">
-        <h4>Company</h4>
-        <a href="#about" data-i18n="nav.about">About</a>
-        <a href="#contact" data-i18n="nav.contact">Contact</a>
-        <a href="#quote" data-i18n="nav.quote">Request a Quote</a>
         <a href="#resources" data-i18n="nav.resources">Resources</a>
       </div>
 
       <div class="footer-col">
-        <h4>Contact</h4>
+        <h4 data-i18n="footer.services">Services</h4>
+        <a href="#training" data-i18n="nav.training">Training</a>
+        <a href="#careers" data-i18n="nav.careers">Careers</a>
+        <a href="#quote" data-i18n="nav.quote">Request a Quote</a>
+      </div>
+
+      <div class="footer-col">
+        <h4 data-i18n="footer.company">Company</h4>
+        <a href="#about" data-i18n="nav.about">About</a>
+        <a href="#contact" data-i18n="nav.contact">Contact</a>
+      </div>
+
+      <div class="footer-col">
+        <h4 data-i18n="footer.contact">Contact</h4>
         <a href="#" data-config="TELEGRAM_HANDLE" target="_blank" rel="noopener">Telegram: @lyjgeo</a>
         <a href="#" data-config="PHONE_NUMBER">+86 173 6122 0132</a>
         <a href="#" data-config="SALES_EMAIL">sales@dronexchina.com</a>
