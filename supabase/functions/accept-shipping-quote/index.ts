@@ -20,8 +20,9 @@ function readKeyMap(name: string): Record<string, string> {
 
 const publishableKeys = readKeyMap("SUPABASE_PUBLISHABLE_KEYS");
 const secretKeys = readKeyMap("SUPABASE_SECRET_KEYS");
+const LEGACY_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY");
 const PUBLISHABLE_KEY =
-  publishableKeys.default ?? Deno.env.get("SUPABASE_ANON_KEY");
+  publishableKeys.default ?? LEGACY_ANON_KEY;
 const SECRET_KEY =
   secretKeys.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
@@ -122,7 +123,9 @@ Deno.serve(async (request) => {
     const authorization = request.headers.get("authorization");
     const bearerMatch = authorization?.match(/^Bearer\s+(.+)$/i);
     const bearerToken = bearerMatch?.[1] ?? null;
-    const hasUserSession = Boolean(bearerToken && bearerToken !== PUBLISHABLE_KEY);
+    const hasUserSession = Boolean(
+      bearerToken && bearerToken !== PUBLISHABLE_KEY && bearerToken !== LEGACY_ANON_KEY
+    );
 
     const serviceClient = createClient(SUPABASE_URL, SECRET_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
