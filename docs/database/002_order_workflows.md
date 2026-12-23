@@ -1,6 +1,6 @@
 # DRONEX V3 — Migration 002 order workflows
 
-> Status: committed to GitHub; not yet executed against Supabase.
+> Status: applied to the dedicated DRONEX Supabase production project; migration history verified as `001` and `002` applied on 2026-12-24.
 > Prerequisite: `supabase/migrations/001_initial_schema.sql` must be applied first.
 
 ## What this migration adds
