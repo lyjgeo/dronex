@@ -225,9 +225,12 @@ create table public.payments (
   updated_at timestamptz not null default now()
 );
 
--- A successful payment is unique per order. Failed attempts may be repeated.
+-- Successful/refunded payment records remain unique per order. Failed attempts may be repeated.
 create unique index payments_one_success_per_order
-  on public.payments(order_id) where status = 'succeeded';
+  on public.payments(order_id) where status in ('succeeded', 'refunded');
+create unique index payments_provider_reference_unique
+  on public.payments(provider, provider_reference)
+  where provider_reference is not null;
 
 create table public.shipments (
   id uuid primary key default gen_random_uuid(),
@@ -340,8 +343,7 @@ grant select, insert, update, delete on public.brands, public.categories,
   public.products, public.product_images, public.product_skus,
   public.orders, public.order_items, public.shipping_quotes,
   public.stock_reservations, public.payments, public.shipments,
-  public.product_inquiries, public.order_status_history,
-  public.user_roles to authenticated;
+  public.product_inquiries, public.order_status_history to authenticated;
 
 -- Public catalog: published items only; SKUs only for standard sellable products.
 create policy "Public can read active brands"
@@ -438,11 +440,9 @@ create policy "Users read status history of own orders"
     where o.id = order_id and o.user_id = (select auth.uid())
   ));
 
--- Administrators manage operational data; authorization is checked in Postgres.
-create policy "Admins manage user roles"
-  on public.user_roles for all to authenticated
-  using ((select public.is_dronex_admin()))
-  with check ((select public.is_dronex_admin()));
+-- user_roles has SELECT only for a user to inspect their own role rows.
+-- Role assignment/revocation is intentionally unavailable through client APIs;
+-- use a trusted server-side operation or the Supabase SQL Editor.
 
 create policy "Admins manage brands"
   on public.brands for all to authenticated
