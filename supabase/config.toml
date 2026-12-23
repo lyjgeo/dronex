@@ -9,3 +9,6 @@ verify_jwt = false
 
 [functions.accept-shipping-quote]
 verify_jwt = false
+
+[functions.paypal-payment]
+verify_jwt = false
