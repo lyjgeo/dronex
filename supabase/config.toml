@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.get-guest-order]
 verify_jwt = false
+
+[functions.admin-send-shipping-quote]
+verify_jwt = false
