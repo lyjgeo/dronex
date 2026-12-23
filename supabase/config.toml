@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.admin-send-shipping-quote]
 verify_jwt = false
+
+[functions.accept-shipping-quote]
+verify_jwt = false
