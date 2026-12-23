@@ -4,6 +4,7 @@
 
 - Source committed to `main`.
 - Not deployed to Supabase yet.
+- Uses the current `SUPABASE_PUBLISHABLE_KEYS` / `SUPABASE_SECRET_KEYS` environment variables, with legacy key fallbacks during the transition.
 - Not connected to the live storefront yet.
 - Requires migrations `001` and `002` to be applied first (already completed in the DRONEX project).
 
