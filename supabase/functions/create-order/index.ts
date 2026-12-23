@@ -1,21 +1,56 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+// Prefer the current publishable/secret API keys. Keep legacy fallbacks while
+// this project transitions away from anon/service_role keys.
+function readKeyMap(name: string): Record<string, string> {
+  const raw = Deno.env.get(name);
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter((entry): entry is [string, string] =>
+        typeof entry[1] === "string" && entry[1].length > 0
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+const publishableKeys = readKeyMap("SUPABASE_PUBLISHABLE_KEYS");
+const secretKeys = readKeyMap("SUPABASE_SECRET_KEYS");
+const SUPABASE_PUBLISHABLE_KEY =
+  publishableKeys.default ?? Deno.env.get("SUPABASE_ANON_KEY");
+const SUPABASE_SECRET_KEY =
+  secretKeys.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+if (!SUPABASE_PUBLISHABLE_KEY || !SUPABASE_SECRET_KEY) {
+  throw new Error("Supabase publishable/secret API keys are not configured");
+}
+
+const publicApiKeys = new Set([
+  SUPABASE_PUBLISHABLE_KEY,
+  Deno.env.get("SUPABASE_ANON_KEY"),
+  ...Object.values(publishableKeys),
+].filter((key): key is string => typeof key === "string" && key.length > 0));
 
 const allowedOrigins = new Set([
   "https://dronexchina.com",
   "https://www.dronexchina.com",
   "http://localhost:5500",
   "http://127.0.0.1:5500",
+  "http://localhost:8000",
+  "http://127.0.0.1:8000",
   "http://localhost:3000",
   "http://127.0.0.1:3000",
 ]);
 
 const jsonHeaders = (origin: string | null) => ({
   "Content-Type": "application/json",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   ...(origin && allowedOrigins.has(origin)
     ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" }
@@ -158,9 +193,10 @@ Deno.serve(async (request) => {
       }
 
       const accessToken = match[1];
-      // Supabase's public anon key may be sent as the gateway bearer token for guests.
-      if (accessToken !== SUPABASE_ANON_KEY) {
-        const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      // Public API keys identify the project, not a user. Treat them as guest
+      // credentials; only a verified access token may create a signed-in order.
+      if (!publicApiKeys.has(accessToken)) {
+        const userClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
           auth: { persistSession: false, autoRefreshToken: false },
         });
         const { data, error } = await userClient.auth.getUser(accessToken);
@@ -179,7 +215,7 @@ Deno.serve(async (request) => {
       guestTokenHash = await sha256Hex(guestToken);
     }
 
-    const serviceClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    const serviceClient = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
