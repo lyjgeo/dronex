@@ -406,10 +406,15 @@ as $$
 declare
   v_order public.orders%rowtype;
   v_payment_id uuid;
+  v_existing_provider text;
+  v_existing_reference text;
   v_reservation record;
 begin
-  if p_provider not in ('paypal', 'usdt_trc20') then
+  if p_provider is null or p_provider not in ('paypal', 'usdt_trc20') then
     raise exception 'Unsupported payment provider';
+  end if;
+  if p_amount_usd is null or p_amount_usd <= 0 then
+    raise exception 'Verified payment amount must be greater than zero';
   end if;
   if nullif(trim(coalesce(p_provider_reference, '')), '') is null then
     raise exception 'Verified provider reference is required';
@@ -418,12 +423,16 @@ begin
   select * into v_order from public.orders where id = p_order_id for update;
   if not found then raise exception 'Order not found'; end if;
 
-  select id into v_payment_id
+  select id, provider, provider_reference
+    into v_payment_id, v_existing_provider, v_existing_reference
   from public.payments
   where order_id = p_order_id and status = 'succeeded'
   limit 1;
 
   if v_payment_id is not null then
+    if v_existing_provider <> p_provider or v_existing_reference <> p_provider_reference then
+      raise exception 'This order already has a different successful payment';
+    end if;
     return v_payment_id;
   end if;
 
@@ -447,7 +456,7 @@ begin
 
   -- Verify every order SKU has exactly the reserved quantity before consuming it.
   for v_reservation in
-    select r.id, r.sku_id, r.quantity,
+    select r.id, r.sku_id, r.quantity, r.expires_at,
            coalesce(oi.quantity, 0)::integer as ordered_quantity
     from public.stock_reservations r
     left join (
