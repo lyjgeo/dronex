@@ -1,2 +1,5 @@
 [functions.create-order]
 verify_jwt = false
+
+[functions.get-guest-order]
+verify_jwt = false
