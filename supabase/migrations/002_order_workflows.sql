@@ -102,7 +102,7 @@ begin
   end if;
 
   v_order_number := 'DX-' || to_char(now() at time zone 'UTC', 'YYYYMMDD') ||
-                    '-' || upper(encode(extensions.gen_random_bytes(4), 'hex'));
+                    '-' || upper(encode(extensions.gen_random_bytes(8), 'hex'));
 
   insert into public.orders (
     order_number, user_id, customer_email, customer_name, customer_phone,
@@ -508,7 +508,7 @@ begin
     order_id, provider, amount_usd, status, provider_reference,
     idempotency_key, verified_at, verification_data
   ) values (
-    p_order_id, p_provider, p_amount_usd, 'succeeded', p_provider_reference,
+    p_order_id, p_provider, round(p_amount_usd, 2), 'succeeded', p_provider_reference,
     p_provider || ':' || p_provider_reference, now(),
     coalesce(p_verification_data, '{}'::jsonb)
   )
