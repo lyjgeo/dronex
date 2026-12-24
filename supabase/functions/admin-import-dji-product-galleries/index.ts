@@ -144,6 +144,23 @@ Deno.serve(async (req: Request) => {
 
   const DJI_BRAND_ID = "5e2bc68a-cec0-4fae-854f-2360f30e7545";
 
+  if (action === "set_publication") {
+    const productId = asText(body.product_id);
+    if (!productId || typeof body.is_published !== "boolean") {
+      return json({ error: "product_id and boolean is_published are required." }, 400);
+    }
+    const { data: product, error } = await supabase
+      .from("products")
+      .update({ is_published: body.is_published })
+      .eq("id", productId)
+      .eq("brand_id", DJI_BRAND_ID)
+      .select("id,name,is_published,product_type")
+      .maybeSingle();
+    if (error) return json({ error: "Unable to update product publication status", detail: errorInfo(error) }, 500);
+    if (!product) return json({ error: "DJI product not found." }, 404);
+    return json({ ok: true, product });
+  }
+
   if (action === "list_products") {
     const { data, error } = await supabase
       .from("products")
