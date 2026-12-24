@@ -150,6 +150,120 @@
   });
 
   $("import-button").addEventListener("click", importDjiAir3sGallery);
+  $("history-button").addEventListener("click", () => loadImportHistory());
+  $("retry-batch-select").addEventListener("change", () => {
+    $("retry-failed-button").disabled = !$("retry-batch-select").value;
+  });
+  $("retry-failed-button").addEventListener("click", retryFailedImages);
+
+  async function callGalleryImporter(payload) {
+    await refreshSessionIfNeeded();
+    const response = await fetch(SUPABASE_URL + "/functions/v1/admin-import-dji-product-galleries", {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: "Bearer " + session.access_token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401) clearSession();
+      throw new Error((data.error || data.message || "Import request failed (" + response.status + ")") +
+        (data.detail ? " — " + JSON.stringify(data.detail) : ""));
+    }
+    return data;
+  }
+
+  async function loadImportHistory(silent = false) {
+    if (!silent) setStatus("Loading import history...", "info");
+    $("history-button").disabled = true;
+    try {
+      const data = await callGalleryImporter({ action: "history" });
+      const batches = data.batches || [];
+      const select = $("retry-batch-select");
+      select.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Select a batch";
+      select.appendChild(placeholder);
+
+      const lines = [];
+      for (const batch of batches) {
+        const failedImages = (batch.items || []).reduce((count, item) => {
+          const latest = new Map();
+          for (const image of item.images || []) {
+            const key = String(image.image_index);
+            const previous = latest.get(key);
+            if (!previous || Number(image.attempt_no) > Number(previous.attempt_no)) latest.set(key, image);
+          }
+          return count + [...latest.values()].filter(image => image.status === "failed").length;
+        }, 0);
+
+        const option = document.createElement("option");
+        option.value = batch.id;
+        option.textContent = new Date(batch.created_at).toLocaleString() + " · " +
+          batch.status + " · " + (batch.total_products || 0) + " products · " + failedImages + " failed images";
+        select.appendChild(option);
+
+        lines.push("BATCH " + batch.id);
+        lines.push("  " + batch.status + " | " + batch.total_products + " products | completed " +
+          batch.completed_products + " | partial " + batch.partial_products + " | failed " + batch.failed_products);
+        for (const item of batch.items || []) {
+          lines.push("  PRODUCT " + (item.product_name || item.product_id || "Unknown") +
+            " | " + item.status + " | stage: " + (item.stage || "—") +
+            " | images: " + item.uploaded_count + "/" + item.source_image_count);
+          if (item.error_code || item.error_message) {
+            lines.push("    ERROR " + (item.error_code || "") + " " + (item.error_message || ""));
+          }
+          const latest = new Map();
+          for (const image of item.images || []) {
+            const key = String(image.image_index);
+            const previous = latest.get(key);
+            if (!previous || Number(image.attempt_no) > Number(previous.attempt_no)) latest.set(key, image);
+          }
+          for (const image of latest.values()) {
+            if (image.status === "failed") {
+              lines.push("    IMAGE " + image.image_index + " | attempt " + image.attempt_no +
+                " | " + image.stage + " | HTTP " + (image.http_status || "—") +
+                " | " + (image.error_code || "") + " " + (image.error_message || ""));
+              if (image.source_url) lines.push("      SOURCE " + image.source_url);
+            }
+          }
+        }
+        lines.push("");
+      }
+      $("history-result").textContent = lines.length ? lines.join("\n") : "No import history yet.";
+      $("history-result").hidden = false;
+      $("retry-failed-button").disabled = !select.value;
+      if (!silent) setStatus("Loaded " + batches.length + " import batch(es).", "success");
+    } catch (error) {
+      if (!silent) setStatus(error.message || "Unable to load import history.", "error");
+    } finally {
+      $("history-button").disabled = false;
+    }
+  }
+
+  async function retryFailedImages() {
+    const batchId = $("retry-batch-select").value;
+    if (!batchId) return;
+    $("retry-failed-button").disabled = true;
+    $("retry-failed-button").textContent = "Retrying...";
+    setStatus("Retrying failed images for the selected batch...", "info");
+    try {
+      const result = await callGalleryImporter({ action: "retry_failed_images", batch_id: batchId });
+      $("import-result").textContent = JSON.stringify(result, null, 2);
+      $("import-result").hidden = false;
+      setStatus("Retry completed. Review the updated import history for the final result.", "success");
+      await loadImportHistory(true);
+    } catch (error) {
+      setStatus(error.message || "Image retry failed.", "error");
+    } finally {
+      $("retry-failed-button").textContent = "Retry failed images";
+      $("retry-failed-button").disabled = !$("retry-batch-select").value;
+    }
+  }
 
   async function importDjiAir3sGallery() {
     setStatus("Importing official DJI Air 3S product images...", "info");
