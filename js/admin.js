@@ -165,7 +165,7 @@
           Authorization: "Bearer " + session.access_token,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ product_ids: ["0754c723-7b6f-4e89-8f83-20d80a64800a"] })
+        body: JSON.stringify({ product_ids: ["5ad1f1ab-eeeb-4891-b174-ee064ac5edb4"] })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
