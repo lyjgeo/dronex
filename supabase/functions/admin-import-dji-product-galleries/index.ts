@@ -144,6 +144,37 @@ Deno.serve(async (req: Request) => {
 
   const DJI_BRAND_ID = "5e2bc68a-cec0-4fae-854f-2360f30e7545";
 
+  if (action === "set_publication_bulk") {
+    const productIds = Array.isArray(body.product_ids) ? [...new Set(body.product_ids)] : [];
+    if (!productIds.length || productIds.length > 500 || productIds.some((id) => typeof id !== "string")) {
+      return json({ error: "Provide between 1 and 500 DJI product IDs." }, 400);
+    }
+    if (typeof body.is_published !== "boolean") return json({ error: "Boolean is_published is required." }, 400);
+
+    const { data: eligible, error: eligibleError } = await supabase
+      .from("products").select("id,product_type")
+      .eq("brand_id", DJI_BRAND_ID).in("id", productIds);
+    if (eligibleError) return json({ error: "Unable to validate DJI products", detail: errorInfo(eligibleError) }, 500);
+    if ((eligible || []).length !== productIds.length) return json({ error: "Some selected products are not DJI products." }, 400);
+    if ((eligible || []).some((product) => product.product_type !== "standard")) {
+      return json({ error: "Only standard DJI products can be published in this workspace." }, 400);
+    }
+    const { data: images, error: imagesError } = await supabase
+      .from("product_images").select("product_id").in("product_id", productIds);
+    if (imagesError) return json({ error: "Unable to verify downloaded product galleries", detail: errorInfo(imagesError) }, 500);
+    const withImages = new Set((images || []).map((row) => String(row.product_id)));
+    if (productIds.some((id) => !withImages.has(id))) {
+      return json({ error: "Only products with downloaded gallery images can be published." }, 400);
+    }
+
+    const { data: updated, error: updateError } = await supabase
+      .from("products").update({ is_published: body.is_published })
+      .eq("brand_id", DJI_BRAND_ID).in("id", productIds)
+      .select("id,name,is_published,product_type");
+    if (updateError) return json({ error: "Unable to update DJI product publication status", detail: errorInfo(updateError) }, 500);
+    return json({ ok: true, updated_count: (updated || []).length, products: updated || [] });
+  }
+
   if (action === "set_publication") {
     const productId = asText(body.product_id);
     if (!productId || typeof body.is_published !== "boolean") {
@@ -162,14 +193,59 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "list_products") {
-    const { data, error } = await supabase
+    const { data: products, error: productError } = await supabase
       .from("products")
       .select("id,name,slug,is_published,product_type,cover_image_url")
       .eq("brand_id", DJI_BRAND_ID)
       .order("name", { ascending: true })
       .limit(500);
-    if (error) return json({ error: "Unable to load DJI product list", detail: errorInfo(error) }, 500);
-    return json({ products: data || [], max_batch_size: 20 });
+    if (productError) return json({ error: "Unable to load DJI product list", detail: errorInfo(productError) }, 500);
+
+    const ids = (products || []).map((product) => product.id);
+    if (!ids.length) return json({ products: [], max_batch_size: 20 });
+
+    const [{ data: images, error: imageError }, { data: items, error: itemError }] = await Promise.all([
+      supabase.from("product_images").select("product_id,storage_path").in("product_id", ids),
+      supabase.from("dji_import_items")
+        .select("id,batch_id,product_id,status,stage,source_image_count,uploaded_count,failed_count,error_code,error_message,created_at")
+        .in("product_id", ids).order("created_at", { ascending: false }),
+    ]);
+    if (imageError) return json({ error: "Unable to load downloaded product images", detail: errorInfo(imageError) }, 500);
+    if (itemError) return json({ error: "Unable to load product download history", detail: errorInfo(itemError) }, 500);
+
+    const imageCounts = new Map<string, number>();
+    for (const image of images || []) imageCounts.set(String(image.product_id), (imageCounts.get(String(image.product_id)) || 0) + 1);
+    const latestItems = new Map<string, Record<string, unknown>>();
+    for (const item of items || []) if (!latestItems.has(String(item.product_id))) latestItems.set(String(item.product_id), item);
+
+    const enriched = (products || []).map((product) => {
+      const imageCount = imageCounts.get(String(product.id)) || 0;
+      const latest = latestItems.get(String(product.id));
+      const latestStatus = String(latest?.status || "");
+      const downloaded = latest
+        ? latestStatus === "completed"
+        : imageCount > 0;
+      const downloadStatus = downloaded ? "downloaded"
+        : latestStatus === "partial" ? "partial"
+        : latestStatus === "failed" ? "failed"
+        : latestStatus === "running" ? "downloading"
+        : "not_downloaded";
+      return {
+        ...product,
+        image_count: imageCount,
+        download_status: downloadStatus,
+        latest_import_status: latestStatus || null,
+        latest_batch_id: latest?.batch_id || null,
+        latest_import_item_id: latest?.id || null,
+        source_image_count: Number(latest?.source_image_count || 0),
+        uploaded_count: Number(latest?.uploaded_count || 0),
+        failed_count: Number(latest?.failed_count || 0),
+        error_code: latest?.error_code || null,
+        error_message: latest?.error_message || null,
+        can_retry_images: Boolean(latest && Number(latest.source_image_count || 0) > 0 && Number(latest.failed_count || 0) > 0),
+      };
+    });
+    return json({ products: enriched, max_batch_size: 20 });
   }
 
   async function processImage(
@@ -295,6 +371,66 @@ Deno.serve(async (req: Request) => {
     }).eq("id", batchId);
     if (updateError) throw updateError;
     return { status, ...summary };
+  }
+
+  if (action === "retry_product") {
+    const productId = asText(body.product_id);
+    if (!productId) return json({ error: "product_id is required." }, 400);
+
+    const { data: item, error: itemError } = await supabase
+      .from("dji_import_items").select("*").eq("product_id", productId)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (itemError) return json({ error: "Unable to load latest product download record", detail: errorInfo(itemError) }, 500);
+    if (!item) return json({ error: "No previous download record exists. Start a new download instead." }, 404);
+    if (Number(item.source_image_count || 0) <= 0) {
+      return json({ error: "No image URLs were discovered in the previous attempt. Start a new download batch to retry the official product page." }, 409);
+    }
+
+    const { data: logs, error: logsError } = await supabase
+      .from("dji_import_image_logs").select("*").eq("import_item_id", item.id)
+      .order("image_index", { ascending: true }).order("attempt_no", { ascending: false });
+    if (logsError) return json({ error: "Unable to load image retry records", detail: errorInfo(logsError) }, 500);
+
+    const latestByIndex = new Map<number, Record<string, unknown>>();
+    for (const log of logs || []) {
+      const index = Number(log.image_index);
+      if (!latestByIndex.has(index)) latestByIndex.set(index, log);
+    }
+    const failedLogs = [...latestByIndex.values()].filter((log) => log.status === "failed");
+    const product = { id: item.product_id, name: item.product_name || item.product_slug, slug: item.product_slug };
+    const retryResults = [];
+    for (const log of failedLogs) {
+      retryResults.push(await processImage(
+        String(item.id), product, Number(log.image_index), String(log.source_url),
+        Number(log.attempt_no || 1) + 1, String(item.source_url || "https://app-store.dji.com/"),
+      ));
+    }
+
+    const { data: refreshedLogs, error: refreshedError } = await supabase
+      .from("dji_import_image_logs").select("image_index,status,attempt_no")
+      .eq("import_item_id", item.id).order("attempt_no", { ascending: false });
+    if (refreshedError) return json({ error: "Unable to verify retried images", detail: errorInfo(refreshedError) }, 500);
+    const latest = new Map<number, Record<string, unknown>>();
+    for (const log of refreshedLogs || []) {
+      const index = Number(log.image_index);
+      if (!latest.has(index)) latest.set(index, log);
+    }
+    const uploaded = [...latest.values()].filter((log) => log.status === "uploaded").length;
+    const failed = Math.max(0, Number(item.source_image_count || 0) - uploaded);
+    const status = uploaded > 0 ? (failed === 0 ? "completed" : "partial") : "failed";
+    const { error: updateError } = await supabase.from("dji_import_items").update({
+      uploaded_count: uploaded, failed_count: failed, status,
+      stage: failed ? "image_processing" : "completed",
+      error_code: failed ? "IMAGE_IMPORT_PARTIAL_FAILURE" : null,
+      error_message: failed ? failed + " image(s) failed. See per-image attempt logs." : null,
+      finished_at: new Date().toISOString(),
+    }).eq("id", item.id);
+    if (updateError) return json({ error: "Images retried but product status update failed", detail: errorInfo(updateError) }, 500);
+
+    let summary;
+    try { summary = await updateBatchSummary(String(item.batch_id)); }
+    catch (error) { return json({ error: "Images retried but batch summary update failed", detail: errorInfo(error) }, 500); }
+    return json({ ok: true, product_id: productId, retried_images: failedLogs.length, uploaded, failed, status, retry_results: retryResults, summary });
   }
 
   if (action === "retry_failed_images") {
