@@ -267,8 +267,8 @@
   function init() {
     $("#header-search-input").addEventListener("input", event => { state.search = event.target.value.trim(); state.categoryId = null; applyFilters(); if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); });
     $("#sort-products").addEventListener("change", event => { state.sort = event.target.value; applyFilters(); });
-    $(".filter-tab").forEach(button => button.addEventListener("click", () => {
-      $(".filter-tab").forEach(tab => tab.classList.toggle("active", tab === button));
+    $$(".filter-tab").forEach(button => button.addEventListener("click", () => {
+      $$(".filter-tab").forEach(tab => tab.classList.toggle("active", tab === button));
       state.filter = button.dataset.filter; state.categoryId = null; applyFilters();
     }));
     $$("[data-category-search]").forEach(card => card.addEventListener("click", () => {
@@ -296,7 +296,7 @@
       state.categoryId = null;
       state.search = "";
       $("#header-search-input").value = "";
-      $$(".filter-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.filter === "accessory"));
+      $$$(".filter-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.filter === "accessory"));
       applyFilters();
       document.querySelector("#catalog").scrollIntoView({ behavior: "smooth" });
     });
