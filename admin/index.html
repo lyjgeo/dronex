@@ -69,9 +69,15 @@
         <h2>DJI product gallery import</h2>
         <p>Select up to 20 DJI products per batch. This tool imports official product images only; it never changes product price, stock, publication status, SKU activation or purchasing settings.</p>
         <input id="dji-product-search" type="search" placeholder="Search DJI products by name or slug" aria-label="Search DJI products" style="margin:12px 0">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px">
+          <button class="secondary" id="select-visible-button" type="button">Select first 20 visible</button>
+          <button class="secondary" id="clear-selection-button" type="button">Clear selection</button>
+        </div>
         <div id="dji-product-list" class="product-list" aria-live="polite">Loading DJI products...</div>
         <p id="dji-selection-count" style="margin:10px 0 0">0 / 20 selected</p>
         <button class="primary" id="import-button" type="button" disabled>Import selected products</button>
+        <button class="primary" id="import-all-button" type="button" style="background:#4a9fe8;margin-top:10px">Import all DJI products in batches</button>
+        <p id="bulk-import-progress" style="margin-top:8px" aria-live="polite">Bulk import processes the complete DJI product list in sequential batches of 20. Each batch gets its own history record.</p>
         <pre id="import-result" hidden></pre>
       </div>
       <div class="task" style="margin-top:16px">
@@ -89,6 +95,6 @@
     <div id="status" class="status info" role="status" hidden></div>
     <div class="footer">DRONEX · Authorized administrators only</div>
   </main>
-  <script src="../js/admin.js?v=20261224-7"></script>
+  <script src="../js/admin.js?v=20261224-8"></script>
 </body>
 </html>
