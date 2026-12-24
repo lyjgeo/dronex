@@ -159,12 +159,18 @@ Deno.serve(async (req: Request) => {
     if ((eligible || []).some((product) => product.product_type !== "standard")) {
       return json({ error: "Only standard DJI products can be published in this workspace." }, 400);
     }
-    const { data: images, error: imagesError } = await supabase
-      .from("product_images").select("product_id").in("product_id", productIds);
+    const [{ data: images, error: imagesError }, { data: downloadItems, error: downloadError }] = await Promise.all([
+      supabase.from("product_images").select("product_id").in("product_id", productIds),
+      supabase.from("dji_import_items").select("product_id,status")
+        .in("product_id", productIds).order("created_at", { ascending: false }),
+    ]);
     if (imagesError) return json({ error: "Unable to verify downloaded product galleries", detail: errorInfo(imagesError) }, 500);
+    if (downloadError) return json({ error: "Unable to verify DJI download completion", detail: errorInfo(downloadError) }, 500);
     const withImages = new Set((images || []).map((row) => String(row.product_id)));
-    if (productIds.some((id) => !withImages.has(id))) {
-      return json({ error: "Only products with downloaded gallery images can be published." }, 400);
+    const latestDownload = new Map<string, string>();
+    for (const item of downloadItems || []) if (!latestDownload.has(String(item.product_id))) latestDownload.set(String(item.product_id), String(item.status));
+    if (productIds.some((id) => !withImages.has(id) || (latestDownload.has(id) && latestDownload.get(id) !== "completed"))) {
+      return json({ error: "Only products with a complete downloaded gallery can be published." }, 400);
     }
 
     const { data: updated, error: updateError } = await supabase
@@ -180,16 +186,26 @@ Deno.serve(async (req: Request) => {
     if (!productId || typeof body.is_published !== "boolean") {
       return json({ error: "product_id and boolean is_published are required." }, 400);
     }
-    const { data: product, error } = await supabase
-      .from("products")
-      .update({ is_published: body.is_published })
-      .eq("id", productId)
-      .eq("brand_id", DJI_BRAND_ID)
-      .select("id,name,is_published,product_type")
-      .maybeSingle();
-    if (error) return json({ error: "Unable to update product publication status", detail: errorInfo(error) }, 500);
+    const { data: product, error: lookupError } = await supabase
+      .from("products").select("id,name,is_published,product_type")
+      .eq("id", productId).eq("brand_id", DJI_BRAND_ID).maybeSingle();
+    if (lookupError) return json({ error: "Unable to load DJI product", detail: errorInfo(lookupError) }, 500);
     if (!product) return json({ error: "DJI product not found." }, 404);
-    return json({ ok: true, product });
+    if (product.product_type !== "standard") return json({ error: "Only standard DJI products can be published." }, 400);
+    const [{ data: image }, { data: latestItem, error: latestError }] = await Promise.all([
+      supabase.from("product_images").select("id").eq("product_id", productId).limit(1).maybeSingle(),
+      supabase.from("dji_import_items").select("status").eq("product_id", productId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    if (latestError) return json({ error: "Unable to verify DJI download status", detail: errorInfo(latestError) }, 500);
+    if (!image || (latestItem && latestItem.status !== "completed")) {
+      return json({ error: "Only products with a complete downloaded gallery can be published." }, 400);
+    }
+    const { data: updated, error } = await supabase.from("products")
+      .update({ is_published: body.is_published }).eq("id", productId).eq("brand_id", DJI_BRAND_ID)
+      .select("id,name,is_published,product_type").maybeSingle();
+    if (error) return json({ error: "Unable to update product publication status", detail: errorInfo(error) }, 500);
+    if (!updated) return json({ error: "DJI product not found." }, 404);
+    return json({ ok: true, product: updated });
   }
 
   if (action === "list_products") {
