@@ -58,6 +58,7 @@
     $("admin-role").textContent = admin.role === "super_admin" ? "Super administrator" : "Administrator";
     $("import-button").hidden = false;
     $("import-button").disabled = false;
+    loadImportHistory(true);
   }
 
   async function authRequest(path, body) {
@@ -201,11 +202,13 @@
           return count + [...latest.values()].filter(image => image.status === "failed").length;
         }, 0);
 
-        const option = document.createElement("option");
-        option.value = batch.id;
-        option.textContent = new Date(batch.created_at).toLocaleString() + " · " +
-          batch.status + " · " + (batch.total_products || 0) + " products · " + failedImages + " failed images";
-        select.appendChild(option);
+        if (failedImages > 0) {
+          const option = document.createElement("option");
+          option.value = batch.id;
+          option.textContent = new Date(batch.created_at).toLocaleString() + " · " +
+            batch.status + " · " + (batch.total_products || 0) + " products · " + failedImages + " failed images";
+          select.appendChild(option);
+        }
 
         lines.push("BATCH " + batch.id);
         lines.push("  " + batch.status + " | " + batch.total_products + " products | completed " +
