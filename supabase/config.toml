@@ -15,3 +15,6 @@ verify_jwt = false
 
 [functions.admin-usdt-wallet]
 verify_jwt = false
+
+[functions.admin-import-dji-product-galleries]
+verify_jwt = false
