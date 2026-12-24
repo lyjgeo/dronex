@@ -163,6 +163,7 @@
   let downloadPage = 1;
   let readyPage = 1;
   let activeTab = "download";
+  let downloadFilter = "all";
   const downloadSelection = new Set();
   const readySelection = new Set();
 
@@ -227,7 +228,7 @@
     return list;
   }
   function matches(p, query) { return !query || (p.name + " " + p.slug).toLowerCase().includes(query); }
-  function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)); }
+  function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)).filter(p => downloadFilter === "failed" ? ["failed","partial"].includes(p.download_status) : true); }
   function filteredReady() { const q = $("ready-search").value.trim().toLowerCase(); return readyProducts().filter(p => matches(p,q)); }
   function pageSlice(list, page) {
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
@@ -241,9 +242,13 @@
     const ready = djiProducts.filter(p => p.download_status === "downloaded");
     const failed = pending.filter(p => ["failed","partial"].includes(p.download_status)).length;
     $("download-summary").replaceChildren();
-    [pending.length+" 个待下载",failed+" 个失败或部分失败",ready.length+" 个已完整下载"].forEach(v=>addSummaryChip("download-summary",v));
+    addSummaryChip("download-summary",pending.length+" 个待下载（含失败）",()=>{switchTab("download");downloadFilter="all";$("download-search").value="";renderDownloadList();});
+    addSummaryChip("download-summary",failed+" 个失败或部分失败",()=>{switchTab("download");downloadFilter="failed";$("download-search").value="";renderDownloadList();});
+    addSummaryChip("download-summary",ready.length+" 个已完整下载",()=>{switchTab("ready");$("publication-filter").value="all";readyPage=1;renderReadyList();});
     $("ready-summary").replaceChildren();
-    [ready.length+" 个图库完整",ready.filter(p=>p.is_published).length+" 个已发布",ready.filter(p=>!p.is_published).length+" 个未发布"].forEach(v=>addSummaryChip("ready-summary",v));
+    addSummaryChip("ready-summary",ready.length+" 个图库完整",()=>{$("publication-filter").value="all";readyPage=1;renderReadyList();});
+    addSummaryChip("ready-summary",ready.filter(p=>p.is_published).length+" 个已发布",()=>{$("publication-filter").value="published";readyPage=1;readySelection.clear();renderReadyList();});
+    addSummaryChip("ready-summary",ready.filter(p=>!p.is_published).length+" 个未发布",()=>{$("publication-filter").value="unpublished";readyPage=1;readySelection.clear();renderReadyList();});
     renderDownloadList(); renderReadyList();
   }
   function renderDownloadProgress() {
@@ -293,7 +298,10 @@
     if (progressPolling) window.setTimeout(pollDownloadProgress, 1600);
   }
 
-  function addSummaryChip(id,value){const n=document.createElement("span");n.textContent=value;$(id).appendChild(n);}
+  function addSummaryChip(id,value,onClick){
+    const n=document.createElement("button");n.type="button";n.className="summary-chip";n.textContent=value;
+    n.addEventListener("click",onClick);$(id).appendChild(n);
+  }
 
   function makeRow(product, mode) {
     const row=document.createElement("div");row.className="product-row";
@@ -347,8 +355,10 @@
     const retryable=[...downloadSelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&["failed","partial"].includes(p.download_status);});
     $("retry-selected").disabled=busy||!retryable;
     $("ready-selection-count").textContent="已选择 "+readySelection.size+" 个商品";
-    $("bulk-publish").disabled=busy||![...readySelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&!p.is_published;});
-    $("bulk-unpublish").disabled=busy||![...readySelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&p.is_published;});
+    $("bulk-publish").disabled=busy;
+    $("bulk-publish").textContent=readySelection.size ? "批量发布到首页（"+readySelection.size+"）" : "批量发布到首页（先选择商品）";
+    $("bulk-unpublish").disabled=busy;
+    $("bulk-unpublish").textContent=readySelection.size ? "批量取消发布（"+readySelection.size+"）" : "批量取消发布（先选择商品）";
   }
   function selectDownloadPage(){pageSlice(filteredPending(),downloadPage).rows.forEach(p=>{if(downloadSelection.size<20||downloadSelection.has(p.id))downloadSelection.add(p.id);});renderDownloadList();}
   function selectReadyPage(){pageSlice(filteredReady(),readyPage).rows.forEach(p=>readySelection.add(p.id));renderReadyList();}
@@ -414,8 +424,9 @@
     });
   }
   async function bulkSetPublication(isPublished){
+    if(!readySelection.size){setStatus("请先勾选商品，或点击“全选所有筛选结果”，然后再执行批量发布。","info");return;}
     const selected=[...readySelection].map(id=>djiProducts.find(p=>p.id===id)).filter(p=>p&&p.is_published!==isPublished);
-    const ids=selected.map(p=>p.id);if(!ids.length)return;
+    const ids=selected.map(p=>p.id);if(!ids.length){setStatus(isPublished?"所选商品均已发布，无需重复发布。":"所选商品均未发布，无需取消发布。","info");return;}
     const label=isPublished?"发布到网站首页":"从网站取消发布";
     if(!window.confirm("确定将选中的 "+ids.length+" 个商品"+label+"吗？"))return;
     await runBusy("正在批量更新 "+ids.length+" 个商品的发布状态…",async()=>{
