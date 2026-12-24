@@ -58,8 +58,7 @@
     $("admin-role").textContent = admin.role === "super_admin" ? "Super administrator" : "Administrator";
     $("import-button").hidden = false;
     $("import-button").disabled = true;
-    loadDjiProducts();
-    loadImportHistory(true);
+    loadDjiProducts().then(() => loadImportHistory(true));
   }
 
   async function authRequest(path, body) {
