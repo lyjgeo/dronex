@@ -415,11 +415,22 @@ Deno.serve(async (req: Request) => {
     const failedLogs = [...latestByIndex.values()].filter((log) => log.status === "failed");
     const product = { id: item.product_id, name: item.product_name || item.product_slug, slug: item.product_slug };
     const retryResults = [];
+    const alreadyUploaded = [...latestByIndex.values()].filter((log) => log.status === "uploaded").length;
+    await supabase.from("dji_import_items").update({
+      status: "running", stage: "image_processing",
+      uploaded_count: alreadyUploaded, failed_count: failedLogs.length,
+    }).eq("id", item.id);
     for (const log of failedLogs) {
       retryResults.push(await processImage(
         String(item.id), product, Number(log.image_index), String(log.source_url),
         Number(log.attempt_no || 1) + 1, String(item.source_url || "https://app-store.dji.com/"),
       ));
+      const currentUploaded = alreadyUploaded + retryResults.filter((result) => result.status === "uploaded").length;
+      const currentFailed = failedLogs.length - retryResults.filter((result) => result.status === "uploaded").length;
+      await supabase.from("dji_import_items").update({
+        status: "running", stage: "image_processing",
+        uploaded_count: currentUploaded, failed_count: currentFailed,
+      }).eq("id", item.id);
     }
 
     const { data: refreshedLogs, error: refreshedError } = await supabase
@@ -642,6 +653,12 @@ Deno.serve(async (req: Request) => {
         imageResults.push(await processImage(item.id, {
           id: product.id, name: product.name, slug: product.slug,
         }, index + 1, sourceImage, 1, sourceUrl));
+        const uploadedSoFar = imageResults.filter((image) => image.status === "uploaded").length;
+        const failedSoFar = imageResults.length - uploadedSoFar;
+        await supabase.from("dji_import_items").update({
+          status: "running", stage: "image_processing",
+          uploaded_count: uploadedSoFar, failed_count: failedSoFar,
+        }).eq("id", item.id);
       }
 
       const uploaded = imageResults.filter((image) => image.status === "uploaded").length;
