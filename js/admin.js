@@ -151,6 +151,9 @@
   });
 
   $("import-button").addEventListener("click", importSelectedDjiProducts);
+  $("import-all-button").addEventListener("click", importAllDjiProductsInBatches);
+  $("select-visible-button").addEventListener("click", selectFirstTwentyVisible);
+  $("clear-selection-button").addEventListener("click", clearDjiSelection);
   $("dji-product-search").addEventListener("input", filterDjiProducts);
   $("history-button").addEventListener("click", () => loadImportHistory());
   $("retry-batch-select").addEventListener("change", () => {
@@ -327,10 +330,102 @@
     }
   }
 
+  function selectFirstTwentyVisible() {
+    const container = $("dji-product-list");
+    const checkboxes = [...container.querySelectorAll('.product-option:not([hidden]) input[type="checkbox"]')];
+    let remaining = Math.max(0, 20 - container.querySelectorAll('input[type="checkbox"]:checked').length);
+    for (const checkbox of checkboxes) {
+      if (checkbox.checked || remaining <= 0) continue;
+      checkbox.checked = true;
+      remaining -= 1;
+    }
+    updateDjiSelectionCount();
+    setStatus("Selected visible products up to the 20-product batch limit.", "info");
+  }
+
+  function clearDjiSelection() {
+    $("dji-product-list").querySelectorAll('input[type="checkbox"]:checked')
+      .forEach(checkbox => { checkbox.checked = false; });
+    updateDjiSelectionCount();
+  }
+
   function updateDjiSelectionCount() {
     const selected = $("dji-product-list").querySelectorAll('input[type="checkbox"]:checked').length;
     $("dji-selection-count").textContent = selected + " / 20 selected";
     $("import-button").disabled = selected === 0 || selected > 20;
+  }
+
+  async function importAllDjiProductsInBatches() {
+    if (!djiProducts.length) {
+      setStatus("The DJI product list is empty. Refresh the page and try again.", "error");
+      return;
+    }
+    const total = djiProducts.length;
+    const batchCount = Math.ceil(total / 20);
+    if (!window.confirm(
+      "Import official product images for all " + total + " DJI products?\\n\\n" +
+      "The system will run " + batchCount + " sequential batches of up to 20 products. " +
+      "Each batch is recorded separately in import history. Product prices, stock, publication status, SKU activation and purchasing settings will not be changed."
+    )) return;
+
+    const button = $("import-all-button");
+    button.disabled = true;
+    $("import-button").disabled = true;
+    button.textContent = "Importing all products...";
+    $("import-result").hidden = true;
+    const summary = {
+      total_products: total, batch_count: batchCount, completed_batches: 0,
+      failed_requests: 0, completed_products: 0, partial_products: 0,
+      failed_products: 0, batches: []
+    };
+
+    try {
+      for (let offset = 0; offset < total; offset += 20) {
+        const batchProducts = djiProducts.slice(offset, offset + 20);
+        const batchNumber = Math.floor(offset / 20) + 1;
+        $("bulk-import-progress").textContent =
+          "Processing batch " + batchNumber + " / " + batchCount +
+          " · products " + (offset + 1) + "–" + (offset + batchProducts.length) + " of " + total;
+        setStatus("Importing batch " + batchNumber + " of " + batchCount + "...", "info");
+        try {
+          const data = await callGalleryImporter({ product_ids: batchProducts.map(product => product.id) });
+          summary.completed_batches += 1;
+          summary.completed_products += Number(data.completed || 0);
+          summary.partial_products += Number(data.partial || 0);
+          summary.failed_products += Number(data.failed || 0);
+          summary.batches.push({
+            batch_number: batchNumber, batch_id: data.batch_id || null,
+            status: data.status || "unknown",
+            total_products: data.total_products || batchProducts.length,
+            completed: Number(data.completed || 0), partial: Number(data.partial || 0),
+            failed: Number(data.failed || 0)
+          });
+        } catch (error) {
+          summary.failed_requests += 1;
+          summary.batches.push({
+            batch_number: batchNumber, status: "request_failed",
+            error: error.message || String(error)
+          });
+        }
+      }
+      $("import-result").textContent = JSON.stringify(summary, null, 2);
+      $("import-result").hidden = false;
+      $("bulk-import-progress").textContent =
+        "Finished: " + summary.completed_batches + " / " + batchCount +
+        " batches responded; " + summary.completed_products + " completed, " +
+        summary.partial_products + " partial, " + summary.failed_products +
+        " failed products; " + summary.failed_requests + " failed requests.";
+      if (summary.failed_products || summary.partial_products || summary.failed_requests) {
+        setStatus("Bulk import finished with errors or partial results. Review each batch in import history.", "error");
+      } else {
+        setStatus("Bulk import completed for all " + total + " products.", "success");
+      }
+      await loadImportHistory(true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Import all DJI products in batches";
+      updateDjiSelectionCount();
+    }
   }
 
   async function importSelectedDjiProducts() {
