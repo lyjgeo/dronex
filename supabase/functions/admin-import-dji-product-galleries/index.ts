@@ -37,7 +37,7 @@ function asText(value: unknown): string {
 function productSourceCandidates(product: { name: string; slug: string }): string[] {
   const name = String(product.name || "");
   const slug = String(product.slug || "").trim();
-  const agrasMatch = name.match(/\\b(T100|T70P|T55|T50|T25P|T25)\\b/i);
+  const agrasMatch = name.match(/\b(T100|T70P|T55|T50|T25P|T25)\b/i);
   if (agrasMatch) return ["https://ag.dji.com/" + agrasMatch[1].toLowerCase()];
   const slugs = [slug];
   if (slug.startsWith("dji-acc-")) slugs.push(slug.replace(/^dji-acc-/, "dji-"));
@@ -51,16 +51,16 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
 }
 
 function extractDjiImageUrls(html: string): string[] {
-  const normalized = html.replaceAll("\\\\/", "/").replaceAll("&amp;", "&");
-  const matches = normalized.match(/(?:https?:)?\\/\\/[^"'\\s<>]+/gi) || [];
+  const normalized = html.replaceAll("\\/", "/").replaceAll("&amp;", "&");
+  const matches = normalized.match(/(?:https?:)?\/\/[^"'\s<>]+/gi) || [];
   const urls: string[] = [];
   for (const match of matches) {
     const raw = match.startsWith("//") ? "https:" + match : match;
     try {
       const parsed = new URL(raw.replace(/[),;]+$/, ""));
       const host = parsed.hostname.toLowerCase();
-      const trustedHost = /(^|\\.)(djiits\\.com|djicdn\\.com|dji\\.com)$/.test(host);
-      if (!trustedHost || !/\\.(jpe?g|png|webp)$/i.test(parsed.pathname)) continue;
+      const trustedHost = /(^|\.)(djiits\.com|djicdn\.com|dji\.com)$/.test(host);
+      if (!trustedHost || !/\.(jpe?g|png|webp)$/i.test(parsed.pathname)) continue;
       urls.push(parsed.toString());
     } catch { /* Ignore malformed and non-image assets. */ }
   }
