@@ -57,7 +57,8 @@
     $("admin-email").textContent = admin.user.email;
     $("admin-role").textContent = admin.role === "super_admin" ? "Super administrator" : "Administrator";
     $("import-button").hidden = false;
-    $("import-button").disabled = false;
+    $("import-button").disabled = true;
+    loadDjiProducts();
     loadImportHistory(true);
   }
 
@@ -150,7 +151,8 @@
     setStatus("You have signed out.", "info");
   });
 
-  $("import-button").addEventListener("click", importDjiAir3sGallery);
+  $("import-button").addEventListener("click", importSelectedDjiProducts);
+  $("dji-product-search").addEventListener("input", filterDjiProducts);
   $("history-button").addEventListener("click", () => loadImportHistory());
   $("retry-batch-select").addEventListener("change", () => {
     $("retry-failed-button").disabled = !$("retry-batch-select").value;
@@ -268,42 +270,98 @@
     }
   }
 
-  async function importDjiAir3sGallery() {
-    setStatus("Importing official DJI Air 3S product images...", "info");
+  let djiProducts = [];
+
+  async function loadDjiProducts() {
+    $("dji-product-list").textContent = "Loading DJI products...";
+    try {
+      const data = await callGalleryImporter({ action: "list_products" });
+      djiProducts = data.products || [];
+      renderDjiProducts(djiProducts);
+    } catch (error) {
+      $("dji-product-list").textContent = error.message || "Unable to load DJI products.";
+    }
+  }
+
+  function renderDjiProducts(products) {
+    const container = $("dji-product-list");
+    container.replaceChildren();
+    if (!products.length) {
+      container.textContent = "No DJI products found.";
+      updateDjiSelectionCount();
+      return;
+    }
+    for (const product of products) {
+      const label = document.createElement("label");
+      label.className = "product-option";
+      label.dataset.search = (product.name + " " + product.slug).toLowerCase();
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = product.id;
+      checkbox.addEventListener("change", () => {
+        const checked = [...container.querySelectorAll('input[type="checkbox"]:checked')];
+        if (checked.length > 20) {
+          checkbox.checked = false;
+          setStatus("A batch can contain at most 20 products.", "error");
+        }
+        updateDjiSelectionCount();
+      });
+
+      const text = document.createElement("span");
+      text.textContent = product.name + " · " + (product.is_published ? "Published" : "Unpublished") +
+        " · " + product.product_type;
+      const detail = document.createElement("small");
+      detail.textContent = product.slug;
+      text.appendChild(detail);
+      label.appendChild(checkbox);
+      label.appendChild(text);
+      container.appendChild(label);
+    }
+    updateDjiSelectionCount();
+  }
+
+  function filterDjiProducts() {
+    const query = $("dji-product-search").value.trim().toLowerCase();
+    for (const label of $("dji-product-list").querySelectorAll(".product-option")) {
+      label.hidden = query && !label.dataset.search.includes(query);
+    }
+  }
+
+  function updateDjiSelectionCount() {
+    const selected = $("dji-product-list").querySelectorAll('input[type="checkbox"]:checked').length;
+    $("dji-selection-count").textContent = selected + " / 20 selected";
+    $("import-button").disabled = selected === 0 || selected > 20;
+  }
+
+  async function importSelectedDjiProducts() {
+    const selectedIds = [...$("dji-product-list").querySelectorAll('input[type="checkbox"]:checked')]
+      .map(input => input.value);
+    if (!selectedIds.length || selectedIds.length > 20) {
+      setStatus("Select between 1 and 20 DJI products.", "error");
+      return;
+    }
+    setStatus("Importing official DJI product images for " + selectedIds.length + " product(s)...", "info");
     $("import-button").disabled = true;
     $("import-button").textContent = "Importing...";
     $("import-result").hidden = true;
     try {
-      await refreshSessionIfNeeded();
-      const response = await fetch(SUPABASE_URL + "/functions/v1/admin-import-dji-product-galleries", {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: "Bearer " + session.access_token,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ product_ids: ["5ad1f1ab-eeeb-4891-b174-ee064ac5edb4"] })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        if (response.status === 401) clearSession();
-        throw new Error((data.error || data.message || "Product gallery import failed (" + response.status + ")") + (data.detail ? " — " + JSON.stringify(data.detail) : ""));
-      }
+      const data = await callGalleryImporter({ product_ids: selectedIds });
       $("import-result").textContent = JSON.stringify(data, null, 2);
       $("import-result").hidden = false;
-      const result = data.results?.[0];
-      if (result?.status === "completed") {
-        setStatus("DJI Air 3S gallery imported: " + result.uploaded + " images.", "success");
-      } else if (result?.status === "partial") {
-        setStatus("DJI Air 3S gallery partially imported: " + result.uploaded + " images. See details below.", "info");
+      if (data.status === "completed") {
+        setStatus("DJI image import completed for " + data.completed + " product(s).", "success");
+      } else if (data.status === "partial") {
+        setStatus("DJI image import finished with partial failures. Review the batch history below.", "info");
       } else {
-        setStatus("DJI Air 3S gallery import failed. See details below.", "error");
+        setStatus("DJI image import failed for one or more products. Review the batch history below.", "error");
       }
+      await loadImportHistory(true);
     } catch (error) {
       setStatus(error.message || "Product gallery import failed.", "error");
     } finally {
-      $("import-button").disabled = false;
-      $("import-button").textContent = "Import DJI Air 3S gallery";
+      $("import-button").textContent = "Import selected products";
+      updateDjiSelectionCount();
     }
   }
 
