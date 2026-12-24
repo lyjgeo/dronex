@@ -1,102 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#f5f7fa">
-  <title>DRONEX Admin</title>
-  <style>
-    :root{color-scheme:light;--ink:#263445;--muted:#718096;--blue:#4a9fe8;--orange:#f28c38;--line:#e5eaf0}
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;background:linear-gradient(135deg,#f5f8fc 0%,#edf3f9 100%);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);display:grid;place-items:center;padding:24px}
-    .shell{width:min(100%,480px)}
-    .brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:26px;font-size:24px;font-weight:800;letter-spacing:.04em}
-    .symbol{width:30px;height:30px;display:grid;grid-template-columns:1fr 1fr;gap:3px;transform:rotate(-12deg)}
-    .symbol i{display:block;background:var(--blue);border-radius:3px}.symbol i:nth-child(2),.symbol i:nth-child(3){background:var(--orange)}
-    .panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:34px;box-shadow:0 18px 55px rgba(38,52,69,.08)}
-    .eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--blue);text-transform:uppercase}
-    h1{font-size:28px;letter-spacing:-.04em;margin:10px 0 8px}
-    .intro{color:var(--muted);font-size:14px;line-height:1.65;margin:0 0 26px}
-    label{display:block;font-size:13px;font-weight:650;margin:17px 0 8px}
-    input{display:block;width:100%;height:48px;border:1px solid #dce3eb;border-radius:9px;padding:0 13px;font:inherit;color:var(--ink);outline:none}
-    input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(74,159,232,.13)}
-    button{border:0;border-radius:9px;height:48px;padding:0 18px;font:inherit;font-weight:700;cursor:pointer}
-    button:disabled{opacity:.55;cursor:not-allowed}
-    .primary{width:100%;margin-top:24px;background:var(--orange);color:#fff}
-    .secondary{background:#edf5fc;color:#2d6f9f}
-    .status{margin:18px 0 0;border-radius:9px;padding:12px 14px;font-size:13px;line-height:1.5}
-    .status.error{background:#fff1ef;color:#a63b2d}.status.success{background:#edf9f1;color:#236b40}.status.info{background:#eef6fd;color:#315f84}
-    .admin-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
-    .admin-head h1{margin:7px 0 0;font-size:24px}
-    .identity{background:#f6f8fb;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:22px}
-    .identity strong,.identity span{display:block;overflow-wrap:anywhere}.identity strong{font-size:14px}.identity span{font-size:12px;color:var(--muted);margin-top:5px}
-    .task{border:1px solid var(--line);border-radius:12px;padding:18px}
-    .product-list{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:8px;background:#fbfcfe}
-    .product-option{display:flex;align-items:center;gap:10px;padding:9px 7px;border-bottom:1px solid #edf0f4;font-size:13px}
-    .product-option:last-child{border-bottom:0}
-    .product-option input{width:16px;height:16px;flex:0 0 auto;margin:0;accent-color:var(--blue)}
-    .product-option>span{flex:1;min-width:0}.product-option .publication-status{display:block;color:var(--muted);margin-top:3px}.publish-toggle{height:34px;padding:0 11px;border-radius:8px;font-size:12px;white-space:nowrap;background:#edf5fc;color:#2d6f9f}.publish-toggle.is-published{background:#fff2e8;color:#a95618}
-    .product-option small{display:block;color:var(--muted);margin-top:3px}
-    .task h2{font-size:16px;margin:0 0 7px}.task p{font-size:13px;color:var(--muted);line-height:1.6;margin:0}
-    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f8fb;border:1px solid var(--line);border-radius:9px;padding:13px;font-size:11px;line-height:1.5;max-height:260px;overflow:auto;margin-top:16px}
-    .footer{text-align:center;color:#93a0ae;font-size:11px;margin-top:18px}
-    @media(max-width:520px){.panel{padding:25px 20px}.admin-head{align-items:flex-start;flex-direction:column}.admin-head button{height:40px}}
-  </style>
-</head>
-<body>
-  <main class="shell">
-    <div class="brand"><span class="symbol"><i></i><i></i><i></i><i></i></span><span>DRONEX<span style="color:#f28c38">.</span></span></div>
-    <section class="panel" id="login-panel">
-      <div class="eyebrow">Secure workspace</div>
-      <h1>Administrator sign in</h1>
-      <p class="intro">Sign in with your existing DRONEX administrator account. Only accounts assigned the admin or super_admin role can continue.</p>
-      <form id="login-form">
-        <label for="email">Email address</label>
-        <input id="email" type="email" autocomplete="username" required placeholder="admin@example.com">
-        <label for="password">Password</label>
-        <input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password">
-        <button class="primary" id="login-button" type="submit">Sign in</button>
-      </form>
-    </section>
-
-    <section class="panel" id="admin-panel" hidden>
-      <div class="admin-head">
-        <div><div class="eyebrow">DRONEX workspace</div><h1>Admin tools</h1></div>
-        <button class="secondary" id="logout-button" type="button">Sign out</button>
-      </div>
-      <div class="identity"><strong id="admin-email"></strong><span id="admin-role"></span></div>
-      <div class="task">
-        <h2>DJI product gallery import</h2>
-        <p>Manage publication status for each DJI product below. Publishing and unpublishing are separate from image import. The image importer never changes publication status, price, stock, SKU activation or purchasing settings.</p>
-        <input id="dji-product-search" type="search" placeholder="Search DJI products by name or slug" aria-label="Search DJI products" style="margin:12px 0">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px">
-          <button class="secondary" id="select-visible-button" type="button">Select first 20 visible</button>
-          <button class="secondary" id="clear-selection-button" type="button">Clear selection</button>
-        </div>
-        <div id="dji-product-list" class="product-list" aria-live="polite">Loading DJI products...</div>
-        <p id="dji-selection-count" style="margin:10px 0 0">0 / 20 selected</p>
-        <button class="primary" id="import-button" type="button" disabled>Import selected products</button>
-        <button class="primary" id="import-all-button" type="button" style="background:#4a9fe8;margin-top:10px">Import all DJI products in batches</button>
-        <p id="bulk-import-progress" style="margin-top:8px" aria-live="polite">Bulk import processes the complete DJI product list in sequential batches of 20. Each batch gets its own history record.</p>
-        <pre id="import-result" hidden></pre>
-      </div>
-      <div class="task" style="margin-top:16px">
-        <h2>Import history and recovery</h2>
-        <p>Review the latest import batches, inspect product and image errors, and retry failed image downloads or uploads without repeating successful images.</p>
-        <button class="secondary" id="history-button" type="button">Refresh import history</button>
-        <label for="retry-batch-select">Select an import batch with failed images</label>
-        <select id="retry-batch-select" style="display:block;width:100%;height:44px;border:1px solid #dce3eb;border-radius:9px;padding:0 12px;font:inherit;color:var(--ink);margin-top:8px">
-          <option value="">No batch selected</option>
-        </select>
-        <button class="primary" id="retry-failed-button" type="button" disabled>Retry failed images</button>
-        <button class="secondary" id="reimport-failed-products-button" type="button" disabled style="width:100%;margin-top:10px">Re-import failed/partial products as a new batch</button>
-        <pre id="history-result" hidden></pre>
-      </div>
-    </section>
-    <div id="status" class="status info" role="status" hidden></div>
-    <div class="footer">DRONEX · Authorized administrators only</div>
-  </main>
-  <script src="../js/admin.js?v=20261224-10"></script>
-</body>
-</html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f7fa">
+<title>DRONEX Admin</title>
+<style>
+:root{color-scheme:light;--ink:#263445;--muted:#718096;--blue:#4a9fe8;--orange:#f28c38;--line:#e5eaf0}*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:22px}button,input,select{font:inherit}button{border:0;border-radius:9px;min-height:40px;padding:0 14px;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}input,select{height:42px;border:1px solid #dce3eb;border-radius:9px;padding:0 12px;background:#fff;color:var(--ink)}.shell{width:min(100%,1100px);margin:auto}.brand{font-size:23px;font-weight:850;margin:0 0 20px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:0 12px 36px #2634450c}.login-shell{width:min(100%,460px);margin:8vh auto}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.15em;color:var(--blue)}h1{font-size:26px;margin:7px 0}h2{font-size:19px;margin:0}.intro,.muted{color:var(--muted);font-size:13px;line-height:1.65}.field{display:block;font-size:13px;font-weight:650;margin:16px 0 7px}.field-input{width:100%}.primary{background:var(--orange);color:white}.blue{background:var(--blue);color:white}.secondary{background:#edf5fc;color:#2d6f9f}.quiet{background:#f1f4f7;color:#536273}.admin-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.identity{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#f7f9fc;border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin:18px 0}.identity span{color:var(--muted)}.tabs{display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:12px;margin:18px 0}.tab{background:#f1f4f7;color:#526173}.tab.active{background:#e8f3fc;color:#236b9e}.workspace{border:1px solid var(--line);border-radius:12px;padding:18px}.toolbar,.summary,.selection-bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:13px 0}.search{flex:1;min-width:190px}.summary span{background:#f5f7fa;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;color:#526173}.product-list{display:grid;gap:8px}.product-row{display:flex;align-items:center;gap:11px;border:1px solid var(--line);border-radius:9px;padding:12px}.product-row input{width:17px;height:17px;flex:0 0 auto;accent-color:var(--blue)}.product-main{flex:1;min-width:0}.product-name{font-weight:700;font-size:14px;overflow-wrap:anywhere}.product-meta,.error-detail{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5;overflow-wrap:anywhere}.error-detail{color:#a63b2d}.status-pill{display:inline-block;border-radius:20px;padding:4px 8px;font-size:11px;font-weight:700;margin:7px 5px 0 0;background:#f1f4f7;color:#657487}.status-pill.downloaded{background:#eaf7ef;color:#287448}.status-pill.failed{background:#fff0ed;color:#a63b2d}.status-pill.partial{background:#fff5e8;color:#9a5b17}.status-pill.downloading{background:#edf5fc;color:#2d6f9f}.row-action{min-height:34px;padding:0 11px;font-size:12px}.selection-count{font-size:13px;color:var(--muted);margin-right:auto}.pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px}.pagination span{font-size:12px;color:var(--muted)}.empty{border:1px dashed #d8e0e8;border-radius:9px;padding:28px;text-align:center;color:var(--muted);font-size:13px}.status{margin:15px 0 0;border-radius:9px;padding:12px 14px;font-size:13px}.status.error{background:#fff1ef;color:#a63b2d}.status.success{background:#edf9f1;color:#236b40}.status.info{background:#eef6fd;color:#315f84}.footer{text-align:center;color:#93a0ae;font-size:11px;margin-top:18px}[hidden]{display:none!important}@media(max-width:600px){body{padding:12px}.panel{padding:18px 14px}.workspace{padding:12px}.tabs button{flex:1}.product-row{align-items:flex-start}.selection-bar button{flex:1}.selection-count{width:100%}}
+</style></head><body><main class="shell">
+<div class="brand">◈ DRONEX<span style="color:#f28c38">.</span></div>
+<section class="panel login-shell" id="login-panel"><div class="eyebrow">SECURE WORKSPACE</div><h1>Administrator sign in</h1><p class="intro">Sign in with your existing DRONEX administrator account.</p>
+<form id="login-form"><label class="field" for="email">Email address</label><input class="field-input" id="email" type="email" autocomplete="username" required><label class="field" for="password">Password</label><input class="field-input" id="password" type="password" autocomplete="current-password" required><button class="primary" id="login-button" type="submit" style="width:100%;margin-top:22px">Sign in</button></form></section>
+<section class="panel" id="admin-panel" hidden><div class="admin-head"><div><div class="eyebrow">DRONEX WORKSPACE</div><h1>DJI 商品图库管理</h1></div><button class="secondary" id="logout-button" type="button">Sign out</button></div>
+<div class="identity"><strong id="admin-email"></strong><span id="admin-role"></span></div>
+<p class="intro">先下载官方商品图片，下载完整后商品自动进入“已下载商品”。只有已下载商品可以批量发布到网站首页。下载不会修改价格、库存、SKU 或购买设置。</p>
+<div class="tabs"><button class="tab active" id="tab-download" type="button">待下载商品</button><button class="tab" id="tab-ready" type="button">已下载商品</button></div>
+<section class="workspace" id="download-workspace"><h2>待下载商品</h2><p class="muted">每页 20 个。“本页全选”只选择当前页；下载成功后商品自动移入已下载列表。</p><div class="summary" id="download-summary"></div>
+<div class="toolbar"><input class="search" id="download-search" type="search" placeholder="搜索商品名称或型号"><button class="secondary" id="download-select-page" type="button">本页全选</button><button class="quiet" id="download-clear" type="button">清空选择</button></div>
+<div class="product-list" id="download-list" aria-live="polite"></div><div class="selection-bar"><span class="selection-count" id="download-selection-count">已选择 0 / 20</span><button class="secondary" id="retry-selected" type="button" disabled>重试所选失败商品</button><button class="primary" id="download-selected" type="button" disabled>下载所选商品</button></div>
+<div class="pagination"><button class="quiet" id="download-prev" type="button">上一页</button><span id="download-page-label"></span><button class="quiet" id="download-next" type="button">下一页</button></div></section>
+<section class="workspace" id="ready-workspace" hidden><h2>已下载商品</h2><p class="muted">只显示图库下载完整的商品。“全选所有筛选结果”会选择所有分页中的匹配商品。</p><div class="summary" id="ready-summary"></div>
+<div class="toolbar"><input class="search" id="ready-search" type="search" placeholder="搜索商品名称或型号"><select id="publication-filter"><option value="all">全部发布状态</option><option value="unpublished">未发布</option><option value="published">已发布</option></select><button class="secondary" id="ready-select-page" type="button">选择本页</button><button class="secondary" id="ready-select-all" type="button">全选所有筛选结果</button><button class="quiet" id="ready-clear" type="button">清空选择</button></div>
+<div class="product-list" id="ready-list" aria-live="polite"></div><div class="selection-bar"><span class="selection-count" id="ready-selection-count">已选择 0 个商品</span><button class="secondary" id="bulk-unpublish" type="button" disabled>批量取消发布</button><button class="primary" id="bulk-publish" type="button" disabled>批量发布到首页</button></div>
+<div class="pagination"><button class="quiet" id="ready-prev" type="button">上一页</button><span id="ready-page-label"></span><button class="quiet" id="ready-next" type="button">下一页</button></div></section></section>
+<div id="status" class="status info" role="status" hidden></div><div class="footer">DRONEX · Authorized administrators only</div></main>
+<script src="../js/admin.js?v=20261224-11"></script></body></html>
