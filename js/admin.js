@@ -8,7 +8,6 @@
 
   let session = readSession();
   let currentAdmin = null;
-  let galleryImportStarted = false;
 
   function readSession() {
     try {
@@ -57,12 +56,8 @@
     $("logout-button").hidden = false;
     $("admin-email").textContent = admin.user.email;
     $("admin-role").textContent = admin.role === "super_admin" ? "Super administrator" : "Administrator";
-    $("import-button").hidden = true;
-    $("import-button").disabled = true;
-    if (!galleryImportStarted) {
-      galleryImportStarted = true;
-      importGalleryAutomatically();
-    }
+    $("import-button").hidden = false;
+    $("import-button").disabled = false;
   }
 
   async function authRequest(path, body) {
@@ -154,36 +149,44 @@
     setStatus("You have signed out.", "info");
   });
 
-  async function importGalleryAutomatically() {
-    setStatus("Administrator verified. Importing the DJI Mic 3 product gallery automatically...", "info");
+  $("import-button").addEventListener("click", importDjiAir3sGallery);
+
+  async function importDjiAir3sGallery() {
+    setStatus("Importing official DJI Air 3S product images...", "info");
+    $("import-button").disabled = true;
+    $("import-button").textContent = "Importing...";
     $("import-result").hidden = true;
     try {
       await refreshSessionIfNeeded();
-      const response = await fetch(SUPABASE_URL + "/functions/v1/admin-import-dji-mic3-gallery", {
+      const response = await fetch(SUPABASE_URL + "/functions/v1/admin-import-dji-product-galleries", {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
           Authorization: "Bearer " + session.access_token,
           "Content-Type": "application/json"
         },
-        body: "{}"
+        body: JSON.stringify({ product_ids: ["0754c723-7b6f-4e89-8f83-20d80a64800a"] })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 401) clearSession();
-        throw new Error(data.error || data.message || "Automatic gallery import failed (" + response.status + ")");
+        throw new Error(data.error || data.message || "Product gallery import failed (" + response.status + ")");
       }
       $("import-result").textContent = JSON.stringify(data, null, 2);
       $("import-result").hidden = false;
-      if (data.uploaded > 0 && data.failed === 0) {
-        setStatus("DJI Mic 3 gallery imported successfully: " + data.uploaded + " images.", "success");
-      } else if (data.uploaded > 0) {
-        setStatus("Gallery import partially completed: " + data.uploaded + " uploaded, " + data.failed + " failed. Details are shown below.", "info");
+      const result = data.results?.[0];
+      if (result?.status === "completed") {
+        setStatus("DJI Air 3S gallery imported: " + result.uploaded + " images.", "success");
+      } else if (result?.status === "partial") {
+        setStatus("DJI Air 3S gallery partially imported: " + result.uploaded + " images. See details below.", "info");
       } else {
-        setStatus("Gallery import did not complete. Details are shown below.", "error");
+        setStatus("DJI Air 3S gallery import failed. See details below.", "error");
       }
     } catch (error) {
-      setStatus(error.message || "Automatic gallery import failed.", "error");
+      setStatus(error.message || "Product gallery import failed.", "error");
+    } finally {
+      $("import-button").disabled = false;
+      $("import-button").textContent = "Import DJI Air 3S gallery";
     }
   }
 
