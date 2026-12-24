@@ -32,6 +32,11 @@
     .identity{background:#f6f8fb;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:22px}
     .identity strong,.identity span{display:block;overflow-wrap:anywhere}.identity strong{font-size:14px}.identity span{font-size:12px;color:var(--muted);margin-top:5px}
     .task{border:1px solid var(--line);border-radius:12px;padding:18px}
+    .product-list{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:8px;background:#fbfcfe}
+    .product-option{display:flex;align-items:center;gap:10px;padding:9px 7px;border-bottom:1px solid #edf0f4;font-size:13px}
+    .product-option:last-child{border-bottom:0}
+    .product-option input{width:16px;height:16px;flex:0 0 auto;margin:0;accent-color:var(--blue)}
+    .product-option small{display:block;color:var(--muted);margin-top:3px}
     .task h2{font-size:16px;margin:0 0 7px}.task p{font-size:13px;color:var(--muted);line-height:1.6;margin:0}
     pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f8fb;border:1px solid var(--line);border-radius:9px;padding:13px;font-size:11px;line-height:1.5;max-height:260px;overflow:auto;margin-top:16px}
     .footer{text-align:center;color:#93a0ae;font-size:11px;margin-top:18px}
@@ -62,8 +67,11 @@
       <div class="identity"><strong id="admin-email"></strong><span id="admin-role"></span></div>
       <div class="task">
         <h2>DJI product gallery import</h2>
-        <p>Import official DJI product images for the next catalog test item, DJI Air 3S. Images are stored in Supabase Storage and linked to the product. Price, stock, publication status and purchasing settings are not changed.</p>
-        <button class="primary" id="import-button" type="button">Import DJI Air 3S gallery</button>
+        <p>Select up to 20 DJI products per batch. This tool imports official product images only; it never changes product price, stock, publication status, SKU activation or purchasing settings.</p>
+        <input id="dji-product-search" type="search" placeholder="Search DJI products by name or slug" aria-label="Search DJI products" style="margin:12px 0">
+        <div id="dji-product-list" class="product-list" aria-live="polite">Loading DJI products...</div>
+        <p id="dji-selection-count" style="margin:10px 0 0">0 / 20 selected</p>
+        <button class="primary" id="import-button" type="button" disabled>Import selected products</button>
         <pre id="import-result" hidden></pre>
       </div>
       <div class="task" style="margin-top:16px">
