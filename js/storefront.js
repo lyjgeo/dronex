@@ -3,7 +3,7 @@
   "use strict";
 
   const config = window.DRONEX_CONFIG || {};
-  const state = { products: [], categories: [], filtered: [], filter: "all", search: "", sort: "featured", cart: loadCart() };
+  const state = { products: [], categories: [], filtered: [], filter: "all", categoryId: null, search: "", sort: "featured", cart: loadCart() };
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const money = value => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value || 0));
@@ -123,6 +123,7 @@
     if (state.filter === "drone") list = list.filter(isDrone);
     if (state.filter === "payload") list = list.filter(isPayload);
     if (state.filter === "accessory") list = list.filter(isAccessory);
+    if (state.categoryId) list = list.filter(product => categoryId(product) === state.categoryId);
     if (state.search) {
       const q = state.search.toLowerCase();
       list = list.filter(product => [product.name, product.model, product.short_description, product.description, product.brands?.name, product.categories?.name, product.categories?.slug].join(" ").toLowerCase().includes(q));
@@ -236,11 +237,11 @@
   }
 
   function init() {
-    $("#header-search-input").addEventListener("input", event => { state.search = event.target.value.trim(); applyFilters(); if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); });
+    $("#header-search-input").addEventListener("input", event => { state.search = event.target.value.trim(); state.categoryId = null; applyFilters(); if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); });
     $("#sort-products").addEventListener("change", event => { state.sort = event.target.value; applyFilters(); });
-    $$(".filter-tab").forEach(button => button.addEventListener("click", () => {
-      $$(".filter-tab").forEach(tab => tab.classList.toggle("active", tab === button));
-      state.filter = button.dataset.filter; applyFilters();
+    $(".filter-tab").forEach(button => button.addEventListener("click", () => {
+      $(".filter-tab").forEach(tab => tab.classList.toggle("active", tab === button));
+      state.filter = button.dataset.filter; state.categoryId = null; applyFilters();
     }));
     $$("[data-category-search]").forEach(card => card.addEventListener("click", () => {
       const value = card.dataset.categorySearch;
@@ -254,8 +255,9 @@
       event.preventDefault();
       const id = link.dataset.categoryId;
       const category = state.categories.find(item => item.id === id);
-      $("#header-search-input").value = category?.name || "";
-      state.search = category?.name || "";
+      $("#header-search-input").value = "";
+      state.search = "";
+      state.categoryId = id;
       state.filter = "all";
       applyFilters();
       document.querySelector("#catalog").scrollIntoView({ behavior: "smooth" });
@@ -263,6 +265,7 @@
     document.querySelector("[data-show-accessories]")?.addEventListener("click", event => {
       event.preventDefault();
       state.filter = "accessory";
+      state.categoryId = null;
       state.search = "";
       $("#header-search-input").value = "";
       $$(".filter-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.filter === "accessory"));
