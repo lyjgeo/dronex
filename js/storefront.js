@@ -135,6 +135,21 @@
     renderProducts();
   }
 
+  async function fetchCatalogJson(url, headers, label) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(url, { headers, signal: controller.signal });
+      if (!response.ok) throw new Error(label + " request failed (" + response.status + ")");
+      return await response.json();
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error(label + " request timed out after 15 seconds");
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   async function loadCatalog() {
     const grid = $("#product-grid");
     const base = config.SUPABASE_URL + "/rest/v1/";
@@ -144,36 +159,49 @@
     productsUrl.searchParams.set("is_published", "eq.true");
     productsUrl.searchParams.set("product_type", "eq.standard");
     productsUrl.searchParams.set("order", "sort_order.asc,name.asc");
+
     const categoriesUrl = new URL(base + "categories");
     categoriesUrl.searchParams.set("select", "id,name,slug,sort_order");
     categoriesUrl.searchParams.set("is_active", "eq.true");
     categoriesUrl.searchParams.set("order", "sort_order.asc,name.asc");
+
+    grid.innerHTML = '<div class="catalog-loading">Loading products...</div>';
+    $("#catalog-count").textContent = "Loading products";
+
     try {
-      const [productsResponse, categoriesResponse] = await Promise.all([
-        fetch(productsUrl, { headers }),
-        fetch(categoriesUrl, { headers })
-      ]);
-      if (!productsResponse.ok) throw new Error("Product catalog request failed (" + productsResponse.status + ")");
-      if (!categoriesResponse.ok) throw new Error("Category request failed (" + categoriesResponse.status + ")");
-      state.products = (await productsResponse.json()).filter(product => {
+      const products = await fetchCatalogJson(productsUrl, headers, "Product catalog");
+      if (!Array.isArray(products)) throw new Error("Product catalog returned an unexpected response");
+      state.products = products.filter(product => {
         const marker = [product.name, product.slug, product.model].join(" ").toLowerCase();
         return !/(^|[\\s_-])(test|testing|do not ship|sample)([\\s_-]|$)/.test(marker);
       });
-      state.categories = await categoriesResponse.json();
-      renderCategories();
-      renderBrands();
+
       applyFilters();
+      renderBrands();
       renderAccessories();
+
+      try {
+        const categories = await fetchCatalogJson(categoriesUrl, headers, "Category catalog");
+        state.categories = Array.isArray(categories) ? categories : [];
+        renderCategories();
+      } catch (categoryError) {
+        console.error("DRONEX category catalog:", categoryError);
+        state.categories = [];
+        $("#category-grid").innerHTML = '<div class="catalog-empty">Categories are temporarily unavailable. Products are still available below.</div>';
+      }
+
       if (!state.products.length) {
         grid.innerHTML = '<div class="catalog-empty">No products are published yet. Please check back soon.</div>';
+        $("#catalog-count").textContent = "0 products";
       }
     } catch (error) {
-      console.error(error);
-      grid.innerHTML = `<div class="catalog-empty"><h3>Catalog temporarily unavailable</h3><p>We couldn't load products right now. Please try again.</p><button class="button button-primary" id="retry-catalog">Try again</button></div>`;
+      console.error("DRONEX product catalog:", error);
+      const message = escapeHtml(error.message || "Unknown catalog error");
+      grid.innerHTML = '<div class="catalog-empty"><h3>Catalog temporarily unavailable</h3><p>' + message + '</p><button class="button button-primary" id="retry-catalog">Try again</button></div>';
       $("#catalog-count").textContent = "Catalog unavailable";
       $("#retry-catalog")?.addEventListener("click", loadCatalog);
-      $("#category-grid").innerHTML = '<div class="catalog-empty">Categories are temporarily unavailable.</div>';
-      $("#accessory-grid").innerHTML = '<div class="catalog-empty">Accessories are temporarily unavailable.</div>';
+      $("#category-grid").innerHTML = '<div class="catalog-empty">Categories are unavailable until the product service responds.</div>';
+      $("#accessory-grid").innerHTML = '<div class="catalog-empty">Accessories are unavailable until the product service responds.</div>';
     }
   }
 
