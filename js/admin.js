@@ -156,10 +156,9 @@
   $("clear-selection-button").addEventListener("click", clearDjiSelection);
   $("dji-product-search").addEventListener("input", filterDjiProducts);
   $("history-button").addEventListener("click", () => loadImportHistory());
-  $("retry-batch-select").addEventListener("change", () => {
-    $("retry-failed-button").disabled = !$("retry-batch-select").value;
-  });
+  $("retry-batch-select").addEventListener("change", updateHistoryActionButtons);
   $("retry-failed-button").addEventListener("click", retryFailedImages);
+  $("reimport-failed-products-button").addEventListener("click", reimportFailedProductsFromBatch);
 
   async function callGalleryImporter(payload) {
     await refreshSessionIfNeeded();
@@ -181,12 +180,15 @@
     return data;
   }
 
+  let importHistoryBatches = new Map();
+
   async function loadImportHistory(silent = false) {
     if (!silent) setStatus("Loading import history...", "info");
     $("history-button").disabled = true;
     try {
       const data = await callGalleryImporter({ action: "history" });
       const batches = data.batches || [];
+      importHistoryBatches = new Map();
       const select = $("retry-batch-select");
       select.replaceChildren();
       const placeholder = document.createElement("option");
@@ -206,11 +208,16 @@
           return count + [...latest.values()].filter(image => image.status === "failed").length;
         }, 0);
 
-        if (failedImages > 0) {
+        const failedProductIds = [...new Set((batch.items || [])
+          .filter(item => item.status === "failed" || item.status === "partial")
+          .map(item => item.product_id).filter(Boolean))];
+        importHistoryBatches.set(String(batch.id), { batch, failedImages, failedProductIds });
+        if (failedImages > 0 || failedProductIds.length > 0) {
           const option = document.createElement("option");
           option.value = batch.id;
           option.textContent = new Date(batch.created_at).toLocaleString() + " · " +
-            batch.status + " · " + (batch.total_products || 0) + " products · " + failedImages + " failed images";
+            batch.status + " · " + (batch.total_products || 0) + " products · " +
+            failedProductIds.length + " failed/partial products · " + failedImages + " failed images";
           select.appendChild(option);
         }
 
@@ -243,12 +250,49 @@
       }
       $("history-result").textContent = lines.length ? lines.join("\n") : "No import history yet.";
       $("history-result").hidden = false;
-      $("retry-failed-button").disabled = !select.value;
+      updateHistoryActionButtons();
       if (!silent) setStatus("Loaded " + batches.length + " import batch(es).", "success");
     } catch (error) {
       if (!silent) setStatus(error.message || "Unable to load import history.", "error");
     } finally {
       $("history-button").disabled = false;
+    }
+  }
+
+  function updateHistoryActionButtons() {
+    const selected = importHistoryBatches.get(String($("retry-batch-select").value));
+    $("retry-failed-button").disabled = !selected || selected.failedImages <= 0;
+    $("reimport-failed-products-button").disabled = !selected || selected.failedProductIds.length === 0;
+  }
+
+  async function reimportFailedProductsFromBatch() {
+    const selected = importHistoryBatches.get(String($("retry-batch-select").value));
+    if (!selected || !selected.failedProductIds.length) return;
+    const ids = selected.failedProductIds;
+    if (!window.confirm(
+      "Create a NEW import batch for " + ids.length + " failed/partial product(s)?\\n\\n" +
+      "The importer will rediscover official product pages and image URLs. Previous logs will be preserved."
+    )) return;
+    const button = $("reimport-failed-products-button");
+    button.disabled = true;
+    button.textContent = "Re-importing...";
+    setStatus("Re-discovering official DJI pages and images for failed/partial products...", "info");
+    try {
+      const result = await callGalleryImporter({ product_ids: ids });
+      $("import-result").textContent = JSON.stringify(result, null, 2);
+      $("import-result").hidden = false;
+      setStatus(
+        "Re-import finished: " + Number(result.completed || 0) + " completed, " +
+        Number(result.partial || 0) + " partial, " + Number(result.failed || 0) +
+        " failed. A new batch was recorded; previous history remains unchanged.",
+        result.failed || result.partial ? "error" : "success"
+      );
+      await loadImportHistory(true);
+    } catch (error) {
+      setStatus(error.message || "Re-import failed.", "error");
+    } finally {
+      button.textContent = "Re-import failed/partial products as a new batch";
+      updateHistoryActionButtons();
     }
   }
 
