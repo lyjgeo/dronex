@@ -1,0 +1,475 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+type JsonObject = Record<string, unknown>;
+
+function errorInfo(error: unknown): JsonObject {
+  if (error instanceof Error) {
+    const value = error as Error & { code?: string; status?: number; details?: unknown; hint?: unknown };
+    return {
+      name: value.name,
+      message: value.message,
+      ...(value.code ? { code: value.code } : {}),
+      ...(value.status ? { status: value.status } : {}),
+      ...(value.details ? { details: value.details } : {}),
+      ...(value.hint ? { hint: value.hint } : {}),
+    };
+  }
+  if (typeof error === "object" && error !== null) return Object.fromEntries(Object.entries(error));
+  return { message: String(error) };
+}
+
+function errorCode(info: JsonObject): string {
+  if (typeof info.code === "string") return info.code;
+  if (typeof info.status === "number") return "HTTP_" + info.status;
+  return "IMPORT_ERROR";
+}
+
+function asText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const authorization = req.headers.get("Authorization") || "";
+  if (!authorization.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
+
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false } },
+  );
+
+  const { data: authData, error: authError } = await supabase.auth.getUser(authorization.slice(7));
+  if (authError || !authData.user) return json({ error: "Invalid administrator session" }, 401);
+
+  const { data: roles, error: roleError } = await supabase
+    .from("user_roles").select("role").eq("user_id", authData.user.id);
+  if (roleError) return json({ error: "Unable to verify administrator role", detail: errorInfo(roleError) }, 500);
+  if (!(roles || []).some((item) => ["admin", "super_admin"].includes(item.role))) {
+    return json({ error: "Admin access required" }, 403);
+  }
+
+  const body = await req.json().catch(() => ({}));
+  const action = asText(body.action) || "import";
+
+  if (action === "history") {
+    const { data: batches, error: batchError } = await supabase
+      .from("dji_import_batches").select("*").order("created_at", { ascending: false }).limit(30);
+    if (batchError) return json({ error: "Unable to load import history", detail: errorInfo(batchError) }, 500);
+
+    const batchIds = (batches || []).map((item) => item.id);
+    if (!batchIds.length) return json({ batches: [] });
+
+    const { data: items, error: itemError } = await supabase
+      .from("dji_import_items").select("*").in("batch_id", batchIds).order("created_at", { ascending: true });
+    if (itemError) return json({ error: "Unable to load import item history", detail: errorInfo(itemError) }, 500);
+
+    const itemIds = (items || []).map((item) => item.id);
+    let imageLogs: Record<string, unknown>[] = [];
+    if (itemIds.length) {
+      const { data, error } = await supabase
+        .from("dji_import_image_logs").select("*").in("import_item_id", itemIds)
+        .order("image_index", { ascending: true }).order("attempt_no", { ascending: true });
+      if (error) return json({ error: "Unable to load image attempt history", detail: errorInfo(error) }, 500);
+      imageLogs = data || [];
+    }
+
+    const logsByItem = new Map<string, Record<string, unknown>[]>();
+    for (const log of imageLogs) {
+      const key = String(log.import_item_id);
+      const list = logsByItem.get(key) || [];
+      list.push(log);
+      logsByItem.set(key, list);
+    }
+    const itemsByBatch = new Map<string, Record<string, unknown>[]>();
+    for (const item of items || []) {
+      const key = String(item.batch_id);
+      const list = itemsByBatch.get(key) || [];
+      list.push({ ...item, images: logsByItem.get(String(item.id)) || [] });
+      itemsByBatch.set(key, list);
+    }
+    return json({ batches: (batches || []).map((batch) => ({
+      ...batch,
+      items: itemsByBatch.get(String(batch.id)) || [],
+    })) });
+  }
+
+  const DJI_BRAND_ID = "5e2bc68a-cec0-4fae-854f-2360f30e7545";
+
+  async function processImage(
+    itemId: string,
+    product: { id: string; name: string; slug: string },
+    imageIndex: number,
+    sourceUrl: string,
+    attemptNo: number,
+  ) {
+    const startedAt = new Date().toISOString();
+    let stage = "download";
+    let httpStatus: number | null = null;
+    let contentType: string | null = null;
+    let byteSize: number | null = null;
+    let storagePath: string | null = null;
+    let result: Record<string, unknown>;
+
+    try {
+      if (!sourceUrl.startsWith("https://")) throw new Error("Image URL must use HTTPS.");
+      const imageResponse = await fetch(sourceUrl, {
+        headers: { "User-Agent": "Mozilla/5.0 DRONEX catalog importer" },
+      });
+      httpStatus = imageResponse.status;
+      if (!imageResponse.ok) {
+        const error = new Error("Image source returned HTTP " + imageResponse.status) as Error & { status?: number; code?: string };
+        error.status = imageResponse.status;
+        error.code = "IMAGE_SOURCE_HTTP_ERROR";
+        throw error;
+      }
+      contentType = (imageResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+        const error = new Error("Unsupported image content type: " + contentType) as Error & { code?: string };
+        error.code = "UNSUPPORTED_IMAGE_CONTENT_TYPE";
+        throw error;
+      }
+      const bytes = new Uint8Array(await imageResponse.arrayBuffer());
+      byteSize = bytes.length;
+      if (!bytes.length || bytes.length > 5 * 1024 * 1024) {
+        const error = new Error("Image is empty or exceeds 5 MB.") as Error & { code?: string };
+        error.code = "IMAGE_SIZE_INVALID";
+        throw error;
+      }
+      const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+      storagePath = "dji-products/" + product.slug + "/gallery-" + String(imageIndex).padStart(2, "0") + "." + ext;
+
+      stage = "storage_upload";
+      const { error: uploadError } = await supabase.storage.from("product-images").upload(storagePath, bytes, {
+        contentType, upsert: true, cacheControl: "31536000",
+      });
+      if (uploadError) throw uploadError;
+
+      stage = "database_link";
+      const { error: rowError } = await supabase.from("product_images").upsert({
+        product_id: product.id,
+        storage_path: storagePath,
+        alt_text: product.name + " product image " + imageIndex,
+        sort_order: imageIndex,
+      }, { onConflict: "product_id,storage_path" });
+      if (rowError) throw rowError;
+
+      result = {
+        image: imageIndex, attempt_no: attemptNo, source_url: sourceUrl,
+        path: storagePath, bytes: byteSize, content_type: contentType,
+        http_status: httpStatus, status: "uploaded", stage: "completed",
+      };
+    } catch (error) {
+      const info = errorInfo(error);
+      result = {
+        image: imageIndex, attempt_no: attemptNo, source_url: sourceUrl,
+        path: storagePath, bytes: byteSize, content_type: contentType,
+        http_status: httpStatus, status: "failed", stage,
+        error: info,
+      };
+    }
+
+    const info = result.status === "failed" ? (result.error as JsonObject) : {};
+    const { error: logError } = await supabase.from("dji_import_image_logs").insert({
+      import_item_id: itemId,
+      image_index: imageIndex,
+      attempt_no: attemptNo,
+      source_url: sourceUrl,
+      storage_path: storagePath,
+      status: result.status,
+      stage: result.stage,
+      http_status: httpStatus,
+      content_type: contentType,
+      byte_size: byteSize,
+      error_code: result.status === "failed" ? errorCode(info) : null,
+      error_message: result.status === "failed" ? asText(info.message) : null,
+      error_detail: result.status === "failed" ? info : {},
+      started_at: startedAt,
+      finished_at: new Date().toISOString(),
+    });
+    if (logError) {
+      return {
+        ...result,
+        audit_log_error: errorInfo(logError),
+        audit_persisted: false,
+      };
+    }
+    return { ...result, audit_persisted: true };
+  }
+
+  async function updateBatchSummary(batchId: string) {
+    const { data: items, error } = await supabase
+      .from("dji_import_items").select("status").eq("batch_id", batchId);
+    if (error) throw error;
+    const completed = (items || []).filter((item) => item.status === "completed").length;
+    const partial = (items || []).filter((item) => item.status === "partial").length;
+    const failed = (items || []).filter((item) => item.status === "failed").length;
+    const total = (items || []).length;
+    const status = failed === total ? "failed" : failed > 0 || partial > 0 ? "partial" : "completed";
+    const summary = { total_products: total, completed, partial, failed };
+    const { error: updateError } = await supabase.from("dji_import_batches").update({
+      status, total_products: total, completed_products: completed,
+      partial_products: partial, failed_products: failed,
+      summary, finished_at: new Date().toISOString(),
+    }).eq("id", batchId);
+    if (updateError) throw updateError;
+    return { status, ...summary };
+  }
+
+  if (action === "retry_failed_images") {
+    const batchId = asText(body.batch_id);
+    if (!batchId) return json({ error: "batch_id is required." }, 400);
+
+    const { data: items, error: itemsError } = await supabase
+      .from("dji_import_items").select("*").eq("batch_id", batchId);
+    if (itemsError) return json({ error: "Unable to load batch items", detail: errorInfo(itemsError) }, 500);
+    if (!items?.length) return json({ error: "Import batch not found or has no items." }, 404);
+
+    const itemIds = items.map((item) => item.id);
+    const { data: logs, error: logsError } = await supabase
+      .from("dji_import_image_logs").select("*").in("import_item_id", itemIds)
+      .order("image_index", { ascending: true }).order("attempt_no", { ascending: false });
+    if (logsError) return json({ error: "Unable to load failed image attempts", detail: errorInfo(logsError) }, 500);
+
+    const latest = new Map<string, Record<string, unknown>>();
+    for (const log of logs || []) {
+      const key = String(log.import_item_id) + ":" + String(log.image_index);
+      if (!latest.has(key)) latest.set(key, log);
+    }
+
+    const itemById = new Map(items.map((item) => [item.id, item]));
+    const retryTargets = [...latest.values()].filter((log) => log.status === "failed");
+    const retryResults = [];
+
+    for (const log of retryTargets) {
+      const item = itemById.get(String(log.import_item_id));
+      if (!item || !item.product_id || !item.product_slug) continue;
+      const product = { id: item.product_id, name: item.product_name || item.product_slug, slug: item.product_slug };
+      const attemptNo = Number(log.attempt_no || 1) + 1;
+      retryResults.push(await processImage(
+        String(item.id), product, Number(log.image_index), String(log.source_url), attemptNo,
+      ));
+    }
+
+    for (const item of items) {
+      const { data: itemLogs } = await supabase
+        .from("dji_import_image_logs").select("*").eq("import_item_id", item.id)
+        .order("attempt_no", { ascending: false });
+      const latestByIndex = new Map<number, Record<string, unknown>>();
+      for (const log of itemLogs || []) {
+        const index = Number(log.image_index);
+        if (!latestByIndex.has(index)) latestByIndex.set(index, log);
+      }
+      const uploaded = [...latestByIndex.values()].filter((log) => log.status === "uploaded").length;
+      const failed = Math.max(0, Number(item.source_image_count || 0) - uploaded);
+      const status = uploaded > 0 ? (failed === 0 ? "completed" : "partial") : "failed";
+      await supabase.from("dji_import_items").update({
+        uploaded_count: uploaded, failed_count: failed, status,
+        stage: failed ? "image_processing" : "completed",
+        finished_at: new Date().toISOString(),
+      }).eq("id", item.id);
+    }
+
+    let summary;
+    try {
+      summary = await updateBatchSummary(batchId);
+    } catch (error) {
+      return json({ error: "Images retried but batch summary update failed", detail: errorInfo(error), retry_results: retryResults }, 500);
+    }
+    return json({
+      batch_id: batchId,
+      retried_images: retryTargets.length,
+      retry_results: retryResults,
+      summary,
+      note: "Products that failed before image URLs were discovered must be rerun as a new import batch.",
+    });
+  }
+
+  if (action !== "import") return json({ error: "Unsupported action." }, 400);
+
+  const productIds = Array.isArray(body.product_ids) ? [...new Set(body.product_ids)].slice(0, 20) : [];
+  if (!productIds.length || productIds.some((id) => typeof id !== "string")) {
+    return json({ error: "Provide product_ids containing one to twenty product UUIDs." }, 400);
+  }
+
+  const { data: batch, error: batchInsertError } = await supabase.from("dji_import_batches").insert({
+    requested_by: authData.user.id,
+    status: "running",
+    total_products: productIds.length,
+    request_payload: { product_ids: productIds, action: "import" },
+  }).select("id").single();
+  if (batchInsertError || !batch) {
+    return json({ error: "Unable to create durable import batch record", detail: errorInfo(batchInsertError) }, 500);
+  }
+  const batchId = batch.id;
+
+  const { data: products, error: productError } = await supabase
+    .from("products").select("id,name,slug,brand_id")
+    .in("id", productIds).eq("brand_id", DJI_BRAND_ID);
+
+  if (productError) {
+    const info = errorInfo(productError);
+    for (const productId of productIds) {
+      await supabase.from("dji_import_items").insert({
+        batch_id: batchId, product_id: productId, status: "failed",
+        stage: "product_lookup", error_code: errorCode(info),
+        error_message: asText(info.message), error_detail: info,
+        finished_at: new Date().toISOString(),
+      });
+    }
+    await supabase.from("dji_import_batches").update({
+      status: "failed", failed_products: productIds.length,
+      summary: { total_products: productIds.length, completed: 0, partial: 0, failed: productIds.length },
+      finished_at: new Date().toISOString(),
+    }).eq("id", batchId);
+    return json({ batch_id: batchId, error: "Unable to load DJI products", detail: info }, 500);
+  }
+
+  const byId = new Map((products || []).map((product) => [product.id, product]));
+  const results = [];
+
+  for (const productId of productIds) {
+    const product = byId.get(productId);
+    if (!product) {
+      const info = { code: "DJI_PRODUCT_NOT_FOUND", message: "Product not found or not a DJI product." };
+      const { data: item } = await supabase.from("dji_import_items").insert({
+        batch_id: batchId, product_id: productId, status: "failed",
+        stage: "product_lookup", error_code: errorCode(info),
+        error_message: asText(info.message), error_detail: info,
+        finished_at: new Date().toISOString(),
+      }).select("id").single();
+      results.push({ product_id: productId, status: "failed", stage: "product_lookup", error: info, audit_item_id: item?.id || null });
+      continue;
+    }
+
+    const handle = String(product.slug || "").trim();
+    const sourceUrl = "https://app-store.dji.com/ph/product/" + encodeURIComponent(handle);
+    const { data: item, error: itemInsertError } = await supabase.from("dji_import_items").insert({
+      batch_id: batchId, product_id: product.id, product_name: product.name,
+      product_slug: product.slug, source_url: sourceUrl, status: "running",
+    }).select("id").single();
+    if (itemInsertError || !item) {
+      results.push({ product_id: product.id, product: product.name, status: "failed", stage: "audit_item_create", error: errorInfo(itemInsertError) });
+      continue;
+    }
+
+    try {
+      if (!handle) throw new Error("Product slug is empty.");
+      const sourceResponse = await fetch(sourceUrl, {
+        headers: {
+          "Accept": "text/html,application/xhtml+xml",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+        },
+        redirect: "follow",
+      });
+      if (!sourceResponse.ok) {
+        const error = new Error("DJI official product page returned HTTP " + sourceResponse.status) as Error & { status?: number; code?: string };
+        error.status = sourceResponse.status;
+        error.code = "DJI_SOURCE_HTTP_ERROR";
+        throw error;
+      }
+      const html = (await sourceResponse.text()).replaceAll("\\/", "/").replaceAll("&amp;", "&");
+      const titleStart = html.toLowerCase().indexOf("<title");
+      const titleEnd = titleStart >= 0 ? html.indexOf("</title>", titleStart) : -1;
+      const sourceTitle = titleEnd > titleStart
+        ? html.slice(html.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
+        : product.name;
+      const candidateUrls: string[] = [];
+      const urlPattern = /https?:\/\/[^"'\\s<>]+/gi;
+      for (const match of html.matchAll(urlPattern)) {
+        const raw = match[0].replace(/[),;]+$/, "");
+        try {
+          const parsed = new URL(raw);
+          if (!/(^|\.)djiits\.com$/i.test(parsed.hostname)) continue;
+          if (/\.(svg|mp4|m3u8|js|css)(\?|$)/i.test(parsed.pathname)) continue;
+          candidateUrls.push(parsed.toString());
+        } catch { /* Ignore malformed page assets. */ }
+      }
+      const sourceImages = [...new Set(candidateUrls)].slice(0, 10);
+      if (!sourceImages.length) {
+        const error = new Error("No DJI CDN product images were found in the official product page HTML.") as Error & { code?: string };
+        error.code = "DJI_SOURCE_IMAGES_NOT_FOUND";
+        throw error;
+      }
+
+      await supabase.from("dji_import_items").update({
+        source_title: sourceTitle, source_image_count: sourceImages.length,
+      }).eq("id", item.id);
+
+      const imageResults = [];
+      for (const [index, sourceImage] of sourceImages.entries()) {
+        imageResults.push(await processImage(item.id, {
+          id: product.id, name: product.name, slug: product.slug,
+        }, index + 1, sourceImage, 1));
+      }
+
+      const uploaded = imageResults.filter((image) => image.status === "uploaded").length;
+      const failed = imageResults.length - uploaded;
+      const status = uploaded > 0 ? (failed === 0 ? "completed" : "partial") : "failed";
+      await supabase.from("dji_import_items").update({
+        status, stage: failed ? "image_processing" : "completed",
+        source_title: sourceTitle, source_image_count: sourceImages.length,
+        uploaded_count: uploaded, failed_count: failed,
+        error_code: failed ? "IMAGE_IMPORT_PARTIAL_FAILURE" : null,
+        error_message: failed ? failed + " image(s) failed. See per-image attempt logs." : null,
+        error_detail: failed ? { failed_images: imageResults.filter((image) => image.status === "failed") } : {},
+        finished_at: new Date().toISOString(),
+      }).eq("id", item.id);
+
+      results.push({
+        product_id: product.id, product: product.name, slug: product.slug,
+        source_title: sourceTitle, source_url: sourceUrl,
+        source_image_count: sourceImages.length, uploaded, failed, status,
+        import_item_id: item.id, images: imageResults,
+      });
+    } catch (error) {
+      const info = errorInfo(error);
+      await supabase.from("dji_import_items").update({
+        status: "failed", stage: "source_lookup",
+        error_code: errorCode(info), error_message: asText(info.message),
+        error_detail: info, finished_at: new Date().toISOString(),
+      }).eq("id", item.id);
+      results.push({
+        product_id: product.id, product: product.name, slug: product.slug,
+        source_url: sourceUrl, status: "failed", stage: "source_lookup",
+        import_item_id: item.id, error: info,
+      });
+    }
+  }
+
+  let summary;
+  try {
+    summary = await updateBatchSummary(batchId);
+  } catch (error) {
+    return json({
+      batch_id: batchId, results,
+      error: "Import finished but batch summary update failed",
+      detail: errorInfo(error),
+    }, 500);
+  }
+
+  return json({
+    batch_id: batchId,
+    total_products: summary.total_products,
+    completed: summary.completed,
+    partial: summary.partial,
+    failed: summary.failed,
+    status: summary.status,
+    results,
+  });
+});
