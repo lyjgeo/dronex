@@ -3,20 +3,34 @@
   "use strict";
 
   const config = window.DRONEX_CONFIG || {};
-  const state = { products: [], filtered: [], filter: "all", search: "", sort: "featured", cart: loadCart() };
+  const state = { products: [], categories: [], filtered: [], filter: "all", search: "", sort: "featured", cart: loadCart() };
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const money = value => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value || 0));
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
-  const imageFallback = product => {
-    const text = (product.name + " " + (product.category?.name || "")).toLowerCase();
-    if (/agri|farm|spray/.test(text)) return "./assets/agriculture.jpg";
-    if (/mapping|survey|rtk/.test(text)) return "./assets/mapping.jpg";
-    if (/vtol|fixed|wing/.test(text)) return "./assets/wing.jpg";
-    if (/payload|sensor|thermal|camera/.test(text)) return "./assets/ai-vision.jpg";
-    if (/accessor|part|battery/.test(text)) return "./assets/edge-ai.jpg";
-    return "./assets/inspection.jpg";
+  const categorySlug = category => String(category?.slug || category?.name || "").toLowerCase();
+  const categoryImage = category => {
+    const slug = categorySlug(category);
+    if (/agri|farm/.test(slug)) return "./assets/agriculture.jpg";
+    if (/vtol|fixed|wing/.test(slug)) return "./assets/wing.jpg";
+    if (/payload|sensor|camera|gimbal/.test(slug)) return "./assets/ai-vision.jpg";
+    if (/accessor|part|component/.test(slug)) return "./assets/edge-ai.jpg";
+    if (/industrial|enterprise/.test(slug)) return "./assets/inspection.jpg";
+    return "./assets/dji.jpg";
   };
+  const imageFallback = product => categoryImage(product.categories);
+  const productImage = product => {
+    const stored = (product.product_images || []).slice().sort((a,b) => Number(a.sort_order)-Number(b.sort_order))[0]?.storage_path;
+    return product.cover_image_url || (stored && /^https?:\\/\\//i.test(stored) ? stored : null) || imageFallback(product);
+  };
+  const isAccessory = product => /accessor|part|battery|propeller|charger|component|controller/.test(
+    [product.categories?.name, product.categories?.slug, product.name, product.model].join(" ").toLowerCase()
+  );
+  const isPayload = product => /payload|sensor|camera|thermal|gimbal/.test(
+    [product.categories?.name, product.categories?.slug, product.name, product.model].join(" ").toLowerCase()
+  );
+  const isDrone = product => !isAccessory(product) && !isPayload(product);
+  const categoryId = product => product.category_id || product.categories?.id || "";
 
   function loadCart() {
     try { return JSON.parse(localStorage.getItem("dronex-cart") || "[]"); }
@@ -38,17 +52,17 @@
   function productCard(product) {
     const sku = availableSku(product);
     const price = productPrice(product);
-    const image = product.cover_image_url || imageFallback(product);
-    const label = product.category?.name || product.brands?.name || "DRONEX SELECT";
-    const stock = sku ? "IN STOCK" : "ENQUIRE";
+    const image = productImage(product);
+    const label = product.categories?.name || product.brands?.name || "DRONEX";
+    const stock = sku ? "In stock" : "Enquire";
     return `<article class="store-product-card">
       <button class="product-image-button" data-product="${escapeHtml(product.id)}" aria-label="View ${escapeHtml(product.name)}">
-        <div class="product-card-image"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}" loading="lazy" onerror="this.src='./assets/inspection.jpg'"><span class="product-tag">${escapeHtml(label)}</span><span class="product-quick">Quick view ↗</span></div>
+        <div class="product-card-image"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}" loading="lazy" onerror="this.src='./assets/inspection.jpg'"><span class="product-tag">${escapeHtml(label)}</span></div>
       </button>
       <div class="store-product-info">
         <div class="product-meta"><span>${escapeHtml(product.brands?.name || "DRONEX")}</span><span class="stock-label ${sku ? "available" : ""}">${stock}</span></div>
         <button class="product-name" data-product="${escapeHtml(product.id)}">${escapeHtml(product.name)}</button>
-        <p>${escapeHtml(product.short_description || product.model || "Professional UAV equipment sourced through DRONEX.")}</p>
+        <p>${escapeHtml(product.model || product.short_description || "Professional UAV equipment")}</p>
         <div class="product-card-bottom"><strong>${price === null ? "Request price" : money(price)}</strong><button class="add-cart-button" data-add="${escapeHtml(product.id)}" ${sku ? "" : "disabled"} aria-label="Add ${escapeHtml(product.name)} to cart">${sku ? "+" : "↗"}</button></div>
       </div>
     </article>`;
@@ -66,19 +80,52 @@
     $("#catalog-count").textContent = products.length + (products.length === 1 ? " product" : " products");
   }
 
+  function renderAccessories() {
+    const grid = $("#accessory-grid");
+    if (!grid) return;
+    const products = state.products.filter(isAccessory).slice(0,4);
+    grid.innerHTML = products.length
+      ? products.map(productCard).join("")
+      : '<div class="catalog-empty">No accessories are currently published.</div>';
+  }
+
+  function renderCategories() {
+    const grid = $("#category-grid");
+    if (!grid) return;
+    const items = state.categories.filter(category =>
+      state.products.some(product => categoryId(product) === category.id)
+    );
+    if (!items.length) {
+      grid.innerHTML = '<div class="catalog-empty">Product categories will appear here when products are published.</div>';
+      return;
+    }
+    grid.innerHTML = items.map(category => {
+      const count = state.products.filter(product => categoryId(product) === category.id).length;
+      return `<article class="coze-category-card">
+        <a href="#catalog" data-category-id="${escapeHtml(category.id)}">
+          <div class="coze-category-image"><img src="${escapeHtml(categoryImage(category))}" alt="${escapeHtml(category.name)}" loading="lazy"></div>
+          <div class="coze-category-info"><b>${escapeHtml(category.name)}</b><small>${count} ${count === 1 ? "product" : "products"}</small></div>
+        </a>
+      </article>`;
+    }).join("");
+  }
+
+  function renderBrands() {
+    const node = $("#brand-list");
+    if (!node) return;
+    const names = [...new Set(state.products.map(product => product.brands?.name).filter(Boolean))].slice(0,6);
+    node.innerHTML = names.map(name => `<b>${escapeHtml(name)}</b>`).join("") || "<b>DRONEX</b>";
+  }
+
+
   function applyFilters() {
     let list = [...state.products];
-    if (state.filter !== "all") {
-      list = list.filter(product => {
-        const text = [product.name, product.model, product.short_description, product.category?.name].join(" ").toLowerCase();
-        if (state.filter === "drone") return /drone|uav|aircraft|vtol|multirotor|quadcopter/.test(text);
-        if (state.filter === "payload") return /payload|sensor|camera|thermal|gimbal/.test(text);
-        return /accessor|part|battery|propeller|charger|component/.test(text);
-      });
-    }
+    if (state.filter === "drone") list = list.filter(isDrone);
+    if (state.filter === "payload") list = list.filter(isPayload);
+    if (state.filter === "accessory") list = list.filter(isAccessory);
     if (state.search) {
       const q = state.search.toLowerCase();
-      list = list.filter(product => [product.name, product.model, product.short_description, product.description, product.brands?.name, product.category?.name].join(" ").toLowerCase().includes(q));
+      list = list.filter(product => [product.name, product.model, product.short_description, product.description, product.brands?.name, product.categories?.name, product.categories?.slug].join(" ").toLowerCase().includes(q));
     }
     if (state.sort === "price-low") list.sort((a,b) => (productPrice(a) ?? Infinity) - (productPrice(b) ?? Infinity));
     if (state.sort === "price-high") list.sort((a,b) => (productPrice(b) ?? -1) - (productPrice(a) ?? -1));
@@ -89,24 +136,40 @@
 
   async function loadCatalog() {
     const grid = $("#product-grid");
-    const url = new URL(config.SUPABASE_URL + "/rest/v1/products");
-    url.searchParams.set("select", "id,name,slug,model,short_description,description,cover_image_url,sort_order,brands(name),categories(name),product_skus(id,sku_code,variant_name,price_usd,stock_on_hand,stock_reserved,is_active)");
-    url.searchParams.set("is_published", "eq.true");
-    url.searchParams.set("product_type", "eq.standard");
-    url.searchParams.set("order", "sort_order.asc,name.asc");
+    const base = config.SUPABASE_URL + "/rest/v1/";
+    const headers = { apikey: config.SUPABASE_PUBLISHABLE_KEY, Authorization: "Bearer " + config.SUPABASE_PUBLISHABLE_KEY };
+    const productsUrl = new URL(base + "products");
+    productsUrl.searchParams.set("select", "id,brand_id,category_id,name,slug,model,short_description,description,specifications,cover_image_url,sort_order,brands(name,slug,logo_url),categories(id,name,slug),product_images(storage_path,alt_text,sort_order),product_skus(id,sku_code,variant_name,price_usd,stock_on_hand,stock_reserved,is_active)");
+    productsUrl.searchParams.set("is_published", "eq.true");
+    productsUrl.searchParams.set("product_type", "eq.standard");
+    productsUrl.searchParams.set("order", "sort_order.asc,name.asc");
+    const categoriesUrl = new URL(base + "categories");
+    categoriesUrl.searchParams.set("select", "id,name,slug,sort_order");
+    categoriesUrl.searchParams.set("is_active", "eq.true");
+    categoriesUrl.searchParams.set("order", "sort_order.asc,name.asc");
     try {
-      const response = await fetch(url, { headers: { apikey: config.SUPABASE_PUBLISHABLE_KEY, Authorization: "Bearer " + config.SUPABASE_PUBLISHABLE_KEY } });
-      if (!response.ok) throw new Error("Catalog request failed (" + response.status + ")");
-      state.products = await response.json();
+      const [productsResponse, categoriesResponse] = await Promise.all([
+        fetch(productsUrl, { headers }),
+        fetch(categoriesUrl, { headers })
+      ]);
+      if (!productsResponse.ok) throw new Error("Product catalog request failed (" + productsResponse.status + ")");
+      if (!categoriesResponse.ok) throw new Error("Category request failed (" + categoriesResponse.status + ")");
+      state.products = await productsResponse.json();
+      state.categories = await categoriesResponse.json();
+      renderCategories();
+      renderBrands();
       applyFilters();
+      renderAccessories();
       if (!state.products.length) {
-        grid.innerHTML = `<div class="catalog-empty"><span>✳</span><h3>The collection is taking shape</h3><p>We're preparing our product selection. Contact our team for a specific model or sourcing request.</p><a class="button button-outline" href="#contact">Talk to DRONEX ↗</a></div>`;
+        grid.innerHTML = '<div class="catalog-empty">No products are published yet. Please check back soon.</div>';
       }
     } catch (error) {
       console.error(error);
-      grid.innerHTML = `<div class="catalog-empty"><span>⌁</span><h3>Catalog temporarily unavailable</h3><p>Please try again in a moment, or contact our team for product availability.</p><button class="button button-outline" id="retry-catalog">Try again</button></div>`;
+      grid.innerHTML = `<div class="catalog-empty"><h3>Catalog temporarily unavailable</h3><p>We couldn't load products right now. Please try again.</p><button class="button button-primary" id="retry-catalog">Try again</button></div>`;
       $("#catalog-count").textContent = "Catalog unavailable";
       $("#retry-catalog")?.addEventListener("click", loadCatalog);
+      $("#category-grid").innerHTML = '<div class="catalog-empty">Categories are temporarily unavailable.</div>';
+      $("#accessory-grid").innerHTML = '<div class="catalog-empty">Accessories are temporarily unavailable.</div>';
     }
   }
 
@@ -115,7 +178,7 @@
     if (!sku) return;
     const existing = state.cart.find(item => item.sku_id === sku.id);
     if (existing) existing.quantity = Math.min(existing.quantity + 1, Number(sku.stock_on_hand) - Number(sku.stock_reserved));
-    else state.cart.push({ sku_id: sku.id, product_id: product.id, name: product.name, variant: sku.variant_name || "", price: Number(sku.price_usd), quantity: 1, image: product.cover_image_url || imageFallback(product), stock: Number(sku.stock_on_hand) - Number(sku.stock_reserved) });
+    else state.cart.push({ sku_id: sku.id, product_id: product.id, name: product.name, variant: sku.variant_name || "", price: Number(sku.price_usd), quantity: 1, image: productImage(product), stock: Number(sku.stock_on_hand) - Number(sku.stock_reserved) });
     saveCart();
     openCart();
   }
@@ -147,7 +210,7 @@
   function openProduct(product) {
     const sku = availableSku(product);
     const price = productPrice(product);
-    $("#product-modal-content").innerHTML = `<div class="modal-product-layout"><div class="modal-product-image"><img src="${escapeHtml(product.cover_image_url || imageFallback(product))}" alt="${escapeHtml(product.name)}"></div><div class="modal-product-copy"><div class="eyebrow">${escapeHtml(product.brands?.name || "DRONEX COLLECTION")}</div><h2 id="modal-product-name">${escapeHtml(product.name)}</h2><p class="modal-model">${escapeHtml(product.model || product.category?.name || "Professional UAV equipment")}</p><div class="modal-price">${price === null ? "Request price" : money(price)}</div><p>${escapeHtml(product.description || product.short_description || "Contact DRONEX for product specifications and availability.")}</p><div class="modal-actions">${sku ? '<button class="button button-primary" id="modal-add-cart">Add to cart <span>＋</span></button>' : '<a class="button button-primary" href="#contact" id="modal-contact">Request availability ↗</a>'}<a class="button button-outline" href="#contact" id="modal-enquire">Ask a question</a></div><small>International shipping is quoted separately. Final availability is confirmed during order processing.</small></div></div>`;
+    $("#product-modal-content").innerHTML = `<div class="modal-product-layout"><div class="modal-product-image"><img src="${escapeHtml(productImage(product))}" alt="${escapeHtml(product.name)}"></div><div class="modal-product-copy"><div class="eyebrow">${escapeHtml(product.brands?.name || "DRONEX COLLECTION")}</div><h2 id="modal-product-name">${escapeHtml(product.name)}</h2><p class="modal-model">${escapeHtml(product.model || product.category?.name || "Professional UAV equipment")}</p><div class="modal-price">${price === null ? "Request price" : money(price)}</div><p>${escapeHtml(product.description || product.short_description || "Contact DRONEX for product specifications and availability.")}</p><div class="modal-actions">${sku ? '<button class="button button-primary" id="modal-add-cart">Add to cart <span>＋</span></button>' : '<a class="button button-primary" href="#contact" id="modal-contact">Request availability ↗</a>'}<a class="button button-outline" href="#contact" id="modal-enquire">Ask a question</a></div><small>International shipping is quoted separately. Final availability is confirmed during order processing.</small></div></div>`;
     $("#product-modal-backdrop").classList.add("visible");
     document.body.classList.add("no-scroll");
     $("#modal-add-cart")?.addEventListener("click", () => { addToCart(product); closeProduct(); });
@@ -182,6 +245,33 @@
       state.search = value.split(" ")[0];
       applyFilters();
     }));
+    $("#category-grid").addEventListener("click", event => {
+      const link = event.target.closest("[data-category-id]");
+      if (!link) return;
+      event.preventDefault();
+      const id = link.dataset.categoryId;
+      const category = state.categories.find(item => item.id === id);
+      $("#header-search-input").value = category?.name || "";
+      state.search = category?.name || "";
+      state.filter = "all";
+      applyFilters();
+      document.querySelector("#catalog").scrollIntoView({ behavior: "smooth" });
+    });
+    document.querySelector("[data-show-accessories]")?.addEventListener("click", event => {
+      event.preventDefault();
+      state.filter = "accessory";
+      state.search = "";
+      $("#header-search-input").value = "";
+      $(".filter-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.filter === "accessory"));
+      applyFilters();
+      document.querySelector("#catalog").scrollIntoView({ behavior: "smooth" });
+    });
+    $("#accessory-grid").addEventListener("click", event => {
+      const add = event.target.closest("[data-add]");
+      const view = event.target.closest("[data-product]");
+      if (add) { const product = state.products.find(item => item.id === add.dataset.add); if (product) addToCart(product); }
+      else if (view) { const product = state.products.find(item => item.id === view.dataset.product); if (product) openProduct(product); }
+    });
     $("#product-grid").addEventListener("click", event => {
       const add = event.target.closest("[data-add]");
       const view = event.target.closest("[data-product]");
