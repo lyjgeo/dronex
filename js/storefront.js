@@ -242,26 +242,43 @@
   function openProduct(product) {
     const sku = availableSku(product);
     const price = productPrice(product);
-    const image = productImage(product);
+    const images = (Array.isArray(product.product_images) ? product.product_images : [])
+      .filter((item) => item?.storage_path)
+      .sort((x, y) => Number(x.sort_order || 0) - Number(y.sort_order || 0))
+      .map((item) => ({
+        url: item.storage_path.startsWith("http")
+          ? item.storage_path
+          : SUPABASE_URL + "/storage/v1/object/public/product-images/" + item.storage_path.split("/").map(encodeURIComponent).join("/"),
+        alt: item.alt_text || product.name
+      }));
+    const cover = productImage(product);
+    if (!images.some((item) => item.url === cover)) images.unshift({ url: cover, alt: product.name });
     const category = product.categories?.name || "DRONEX COLLECTION";
     const brand = product.brands?.name || "DRONEX";
     const description = product.description || product.short_description || "Contact DRONEX for product information and availability.";
     const specs = product.specifications && typeof product.specifications === "object" ? product.specifications : {};
     const technicalEntries = Object.entries(specs).filter(([key, value]) =>
       !/(source|status|checked|rights|catalog|image|price|uploaded|storage)/i.test(key) &&
-      ["string","number","boolean"].includes(typeof value) &&
-      String(value).trim() !== ""
+      ["string","number","boolean"].includes(typeof value) && String(value).trim() !== ""
     );
     const technicalHtml = technicalEntries.length
       ? '<div class="detail-spec-list">' + technicalEntries.map(([key,value]) =>
           '<div><span>' + escapeHtml(key.replace(/[_-]/g," ")) + '</span><strong>' + escapeHtml(value) + '</strong></div>'
         ).join("") + '</div>'
       : '<p class="detail-pending">Detailed technical specifications are being prepared.</p>';
+    const galleryHtml = images.length > 1
+      ? '<div class="detail-thumbnails">' + images.map((item,index) =>
+          '<button type="button" class="detail-thumb' + (index === 0 ? ' active' : '') + '" data-image-index="' + index + '" aria-label="View product image ' + (index + 1) + '"><img src="' + escapeHtml(item.url) + '" alt="' + escapeHtml(item.alt) + '"></button>'
+        ).join("") + '</div>'
+      : '';
 
     $("#product-modal-content").innerHTML = `
       <div class="detail-topline"><span>${escapeHtml(brand)}</span><span>${escapeHtml(category)}</span></div>
       <div class="modal-product-layout detail-layout">
-        <div class="modal-product-image detail-image"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}"></div>
+        <div class="detail-gallery">
+          <div class="modal-product-image detail-image"><img id="detail-main-image" src="${escapeHtml(images[0].url)}" alt="${escapeHtml(images[0].alt)}"></div>
+          ${galleryHtml}
+        </div>
         <div class="modal-product-copy detail-copy">
           <span class="detail-kicker">DRONEX PRODUCT</span>
           <h2 id="modal-product-name">${escapeHtml(product.name)}</h2>
@@ -279,9 +296,16 @@
         <div><span class="detail-kicker">PRODUCT INFORMATION</span><h3>Specifications & details</h3></div>
         ${technicalHtml}
       </section>
-      <div class="detail-footer-note">Product information is updated as verified details become available. Contact DRONEX for current availability.</div>`;
+      <div class="detail-footer-note">Product information is based on the official DJI specifications page. Contact DRONEX for current availability.</div>`;
     $("#product-modal-backdrop").classList.add("visible");
     document.body.classList.add("no-scroll");
+    $$(".detail-thumb").forEach((button) => button.addEventListener("click", () => {
+      const index = Number(button.dataset.imageIndex);
+      if (!images[index]) return;
+      $("#detail-main-image").src = images[index].url;
+      $("#detail-main-image").alt = images[index].alt;
+      $$(".detail-thumb").forEach((node) => node.classList.toggle("active", node === button));
+    }));
     $("#modal-add-cart")?.addEventListener("click", () => { addToCart(product); closeProduct(); });
     $("#modal-contact")?.addEventListener("click", closeProduct);
     $("#modal-enquire")?.addEventListener("click", closeProduct);
