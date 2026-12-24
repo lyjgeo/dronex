@@ -121,7 +121,7 @@ Deno.serve(async (request) => {
 
   try {
     const auth = await authenticateAdmin(request);
-    if ("error" in auth) return respond(auth.status, { error: auth.error }, origin);
+    if ("error" in auth) return respond(auth.status ?? 401, { error: auth.error }, origin);
 
     if (request.method === "GET") {
       const [{ data: settings, error: settingsError }, { data: audit, error: auditError }] = await Promise.all([
