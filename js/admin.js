@@ -329,6 +329,43 @@
     }
   }
 
+  async function toggleProductPublication(product, button, statusNode) {
+    const nextPublished = !product.is_published;
+    const actionText = nextPublished ? "publish" : "unpublish";
+    if (!window.confirm(
+      "Are you sure you want to " + actionText + " this product?\\n\\n" +
+      product.name + "\\n\\n" +
+      (nextPublished
+        ? "The product will become publicly visible according to its existing storefront settings."
+        : "The product will be removed from public storefront listings.")
+    )) return;
+
+    button.disabled = true;
+    const previousText = button.textContent;
+    button.textContent = nextPublished ? "Publishing..." : "Unpublishing...";
+    try {
+      const result = await callGalleryImporter({
+        action: "set_publication",
+        product_id: product.id,
+        is_published: nextPublished
+      });
+      product.is_published = result.product.is_published;
+      statusNode.textContent = product.is_published ? "Currently published" : "Currently unpublished";
+      button.textContent = product.is_published ? "Unpublish" : "Publish";
+      button.classList.toggle("is-published", product.is_published);
+      button.setAttribute("aria-label", (product.is_published ? "Unpublish " : "Publish ") + product.name);
+      setStatus(
+        product.name + (product.is_published ? " is now published." : " is now unpublished."),
+        "success"
+      );
+    } catch (error) {
+      button.textContent = previousText;
+      setStatus(error.message || "Unable to update product publication status.", "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   function renderDjiProducts(products) {
     const container = $("dji-product-list");
     container.replaceChildren();
@@ -355,13 +392,25 @@
       });
 
       const text = document.createElement("span");
-      text.textContent = product.name + " · " + (product.is_published ? "Published" : "Unpublished") +
-        " · " + product.product_type;
+      text.textContent = product.name + " · " + product.product_type;
+      const publicationStatus = document.createElement("small");
+      publicationStatus.className = "publication-status";
+      publicationStatus.textContent = product.is_published ? "Currently published" : "Currently unpublished";
       const detail = document.createElement("small");
       detail.textContent = product.slug;
+      text.appendChild(publicationStatus);
       text.appendChild(detail);
+
+      const publishButton = document.createElement("button");
+      publishButton.type = "button";
+      publishButton.className = "publish-toggle" + (product.is_published ? " is-published" : "");
+      publishButton.textContent = product.is_published ? "Unpublish" : "Publish";
+      publishButton.setAttribute("aria-label", (product.is_published ? "Unpublish " : "Publish ") + product.name);
+      publishButton.addEventListener("click", () => toggleProductPublication(product, publishButton, publicationStatus));
+
       label.appendChild(checkbox);
       label.appendChild(text);
+      label.appendChild(publishButton);
       container.appendChild(label);
     }
     updateDjiSelectionCount();
