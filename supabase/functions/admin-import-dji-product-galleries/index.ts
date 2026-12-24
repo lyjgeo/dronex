@@ -34,6 +34,39 @@ function asText(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+function productSourceCandidates(product: { name: string; slug: string }): string[] {
+  const name = String(product.name || "");
+  const slug = String(product.slug || "").trim();
+  const agrasMatch = name.match(/\\b(T100|T70P|T55|T50|T25P|T25)\\b/i);
+  if (agrasMatch) return ["https://ag.dji.com/" + agrasMatch[1].toLowerCase()];
+  const slugs = [slug];
+  if (slug.startsWith("dji-acc-")) slugs.push(slug.replace(/^dji-acc-/, "dji-"));
+  const candidates: string[] = [];
+  for (const value of slugs) {
+    if (!value) continue;
+    candidates.push("https://app-store.dji.com/product/" + encodeURIComponent(value));
+    candidates.push("https://store.dji.com/product/" + encodeURIComponent(value));
+  }
+  return [...new Set(candidates)];
+}
+
+function extractDjiImageUrls(html: string): string[] {
+  const normalized = html.replaceAll("\\\\/", "/").replaceAll("&amp;", "&");
+  const matches = normalized.match(/(?:https?:)?\\/\\/[^"'\\s<>]+/gi) || [];
+  const urls: string[] = [];
+  for (const match of matches) {
+    const raw = match.startsWith("//") ? "https:" + match : match;
+    try {
+      const parsed = new URL(raw.replace(/[),;]+$/, ""));
+      const host = parsed.hostname.toLowerCase();
+      const trustedHost = /(^|\\.)(djiits\\.com|djicdn\\.com|dji\\.com)$/.test(host);
+      if (!trustedHost || !/\\.(jpe?g|png|webp)$/i.test(parsed.pathname)) continue;
+      urls.push(parsed.toString());
+    } catch { /* Ignore malformed and non-image assets. */ }
+  }
+  return [...new Set(urls)].slice(0, 10);
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -128,6 +161,7 @@ Deno.serve(async (req: Request) => {
     imageIndex: number,
     sourceUrl: string,
     attemptNo: number,
+    sourcePageUrl?: string,
   ) {
     const startedAt = new Date().toISOString();
     let stage = "download";
@@ -140,7 +174,11 @@ Deno.serve(async (req: Request) => {
     try {
       if (!sourceUrl.startsWith("https://")) throw new Error("Image URL must use HTTPS.");
       const imageResponse = await fetch(sourceUrl, {
-        headers: { "User-Agent": "Mozilla/5.0 DRONEX catalog importer" },
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+          "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+          "Referer": sourcePageUrl || "https://app-store.dji.com/",
+        },
       });
       httpStatus = imageResponse.status;
       if (!imageResponse.ok) {
@@ -274,10 +312,12 @@ Deno.serve(async (req: Request) => {
       const attemptNo = Number(log.attempt_no || 1) + 1;
       retryResults.push(await processImage(
         String(item.id), product, Number(log.image_index), String(log.source_url), attemptNo,
+        String(item.source_url || "https://app-store.dji.com/"),
       ));
     }
 
     for (const item of items) {
+      if (Number(item.source_image_count || 0) <= 0) continue;
       const { data: itemLogs } = await supabase
         .from("dji_import_image_logs").select("*").eq("import_item_id", item.id)
         .order("attempt_no", { ascending: false });
@@ -369,7 +409,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const handle = String(product.slug || "").trim();
-    const sourceUrl = "https://app-store.dji.com/ph/product/" + encodeURIComponent(handle);
+    const sourceCandidates = productSourceCandidates({ name: product.name, slug: handle });
+    let sourceUrl = sourceCandidates[0] || "";
     const { data: item, error: itemInsertError } = await supabase.from("dji_import_items").insert({
       batch_id: batchId, product_id: product.id, product_name: product.name,
       product_slug: product.slug, source_url: sourceUrl, status: "running",
@@ -380,38 +421,43 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
-      if (!handle) throw new Error("Product slug is empty.");
-      const sourceResponse = await fetch(sourceUrl, {
-        headers: {
-          "Accept": "text/html,application/xhtml+xml",
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
-        },
-        redirect: "follow",
-      });
-      if (!sourceResponse.ok) {
-        const error = new Error("DJI official product page returned HTTP " + sourceResponse.status) as Error & { status?: number; code?: string };
-        error.status = sourceResponse.status;
-        error.code = "DJI_SOURCE_HTTP_ERROR";
+      if (!handle || !sourceCandidates.length) throw new Error("No official DJI source URL candidates could be constructed.");
+      const sourceAttempts: Array<{ url: string; status: number | string }> = [];
+      let sourceResponse: Response | null = null;
+      for (const candidate of sourceCandidates) {
+        sourceUrl = candidate;
+        const response = await fetch(candidate, {
+          headers: {
+            "Accept": "text/html,application/xhtml+xml",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+          },
+          redirect: "follow",
+        });
+        sourceAttempts.push({ url: candidate, status: response.status });
+        if (response.ok) { sourceResponse = response; break; }
+        if (![403, 404, 410].includes(response.status)) {
+          const error = new Error("DJI official product page returned HTTP " + response.status) as Error & { status?: number; code?: string; details?: unknown };
+          error.status = response.status;
+          error.code = "DJI_SOURCE_HTTP_ERROR";
+          error.details = { source_attempts: sourceAttempts };
+          throw error;
+        }
+      }
+      if (!sourceResponse) {
+        const last = sourceAttempts[sourceAttempts.length - 1];
+        const error = new Error("No matching DJI official product page was found. Tried " + sourceAttempts.length + " official URL(s).") as Error & { status?: number; code?: string; details?: unknown };
+        error.status = typeof last?.status === "number" ? last.status : 404;
+        error.code = "DJI_SOURCE_PAGE_NOT_FOUND";
+        error.details = { source_attempts: sourceAttempts };
         throw error;
       }
-      const html = (await sourceResponse.text()).replaceAll("\\/", "/").replaceAll("&amp;", "&");
+      const html = await sourceResponse.text();
       const titleStart = html.toLowerCase().indexOf("<title");
       const titleEnd = titleStart >= 0 ? html.indexOf("</title>", titleStart) : -1;
       const sourceTitle = titleEnd > titleStart
         ? html.slice(html.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
         : product.name;
-      const candidateUrls: string[] = [];
-      const urlPattern = /https?:\/\/[^"'\s<>]+/gi;
-      for (const match of html.matchAll(urlPattern)) {
-        const raw = match[0].replace(/[),;]+$/, "");
-        try {
-          const parsed = new URL(raw);
-          if (!/(^|\.)djiits\.com$/i.test(parsed.hostname)) continue;
-          if (/\.(svg|mp4|m3u8|js|css)(\?|$)/i.test(parsed.pathname)) continue;
-          candidateUrls.push(parsed.toString());
-        } catch { /* Ignore malformed page assets. */ }
-      }
-      const sourceImages = [...new Set(candidateUrls)].slice(0, 10);
+      const sourceImages = extractDjiImageUrls(html);
       if (!sourceImages.length) {
         const error = new Error("No DJI CDN product images were found in the official product page HTML.") as Error & { code?: string };
         error.code = "DJI_SOURCE_IMAGES_NOT_FOUND";
@@ -419,14 +465,14 @@ Deno.serve(async (req: Request) => {
       }
 
       await supabase.from("dji_import_items").update({
-        source_title: sourceTitle, source_image_count: sourceImages.length,
+        source_url: sourceUrl, source_title: sourceTitle, source_image_count: sourceImages.length,
       }).eq("id", item.id);
 
       const imageResults = [];
       for (const [index, sourceImage] of sourceImages.entries()) {
         imageResults.push(await processImage(item.id, {
           id: product.id, name: product.name, slug: product.slug,
-        }, index + 1, sourceImage, 1));
+        }, index + 1, sourceImage, 1, sourceUrl));
       }
 
       const uploaded = imageResults.filter((image) => image.status === "uploaded").length;
@@ -453,7 +499,7 @@ Deno.serve(async (req: Request) => {
       await supabase.from("dji_import_items").update({
         status: "failed", stage: "source_lookup",
         error_code: errorCode(info), error_message: asText(info.message),
-        error_detail: info, finished_at: new Date().toISOString(),
+        error_detail: { ...info, source_candidates: sourceCandidates }, finished_at: new Date().toISOString(),
       }).eq("id", item.id);
       results.push({
         product_id: product.id, product: product.name, slug: product.slug,
