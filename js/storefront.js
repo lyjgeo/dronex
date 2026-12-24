@@ -248,7 +248,7 @@
       .map((item) => ({
         url: item.storage_path.startsWith("http")
           ? item.storage_path
-          : SUPABASE_URL + "/storage/v1/object/public/product-images/" + item.storage_path.split("/").map(encodeURIComponent).join("/"),
+          : config.SUPABASE_URL + "/storage/v1/object/public/product-images/" + item.storage_path.split("/").map(encodeURIComponent).join("/"),
         alt: item.alt_text || product.name
       }));
     const cover = productImage(product);
