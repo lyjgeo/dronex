@@ -242,13 +242,51 @@
   function openProduct(product) {
     const sku = availableSku(product);
     const price = productPrice(product);
-    $("#product-modal-content").innerHTML = `<div class="modal-product-layout"><div class="modal-product-image"><img src="${escapeHtml(productImage(product))}" alt="${escapeHtml(product.name)}"></div><div class="modal-product-copy"><div class="eyebrow">${escapeHtml(product.brands?.name || "DRONEX COLLECTION")}</div><h2 id="modal-product-name">${escapeHtml(product.name)}</h2><p class="modal-model">${escapeHtml(product.model || product.categories?.name || "Professional UAV equipment")}</p><div class="modal-price">${price === null ? "Request price" : money(price)}</div><p>${escapeHtml(product.description || product.short_description || "Contact DRONEX for product specifications and availability.")}</p><div class="modal-actions">${sku ? '<button class="button button-primary" id="modal-add-cart">Add to cart <span>＋</span></button>' : '<a class="button button-primary" href="#contact" id="modal-contact">Request availability ↗</a>'}<a class="button button-outline" href="#contact" id="modal-enquire">Ask a question</a></div><small>International shipping is quoted separately. Final availability is confirmed during order processing.</small></div></div>`;
+    const image = productImage(product);
+    const category = product.categories?.name || "DRONEX COLLECTION";
+    const brand = product.brands?.name || "DRONEX";
+    const description = product.description || product.short_description || "Contact DRONEX for product information and availability.";
+    const specs = product.specifications && typeof product.specifications === "object" ? product.specifications : {};
+    const technicalEntries = Object.entries(specs).filter(([key, value]) =>
+      !/(source|status|checked|rights|catalog|image|price|uploaded|storage)/i.test(key) &&
+      ["string","number","boolean"].includes(typeof value) &&
+      String(value).trim() !== ""
+    );
+    const technicalHtml = technicalEntries.length
+      ? '<div class="detail-spec-list">' + technicalEntries.map(([key,value]) =>
+          '<div><span>' + escapeHtml(key.replace(/[_-]/g," ")) + '</span><strong>' + escapeHtml(value) + '</strong></div>'
+        ).join("") + '</div>'
+      : '<p class="detail-pending">Detailed technical specifications are being prepared.</p>';
+
+    $("#product-modal-content").innerHTML = `
+      <div class="detail-topline"><span>${escapeHtml(brand)}</span><span>${escapeHtml(category)}</span></div>
+      <div class="modal-product-layout detail-layout">
+        <div class="modal-product-image detail-image"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}"></div>
+        <div class="modal-product-copy detail-copy">
+          <span class="detail-kicker">DRONEX PRODUCT</span>
+          <h2 id="modal-product-name">${escapeHtml(product.name)}</h2>
+          <p class="modal-model">${escapeHtml(product.model || category)}</p>
+          <div class="detail-price-line"><strong class="modal-price">${price === null ? "Request price" : money(price)}</strong><span class="detail-stock">${sku ? "In stock" : "Availability on request"}</span></div>
+          <p class="detail-description">${escapeHtml(description)}</p>
+          <div class="detail-actions">
+            ${sku ? '<button class="button button-primary" id="modal-add-cart">Add to cart <span>＋</span></button>' : '<a class="button button-primary" href="#contact" id="modal-contact">Request availability ↗</a>'}
+            <a class="button button-outline" href="#contact" id="modal-enquire">Ask a question</a>
+          </div>
+          <p class="detail-shipping">Prices are shown in USD. International shipping is quoted separately.</p>
+        </div>
+      </div>
+      <section class="detail-spec-section">
+        <div><span class="detail-kicker">PRODUCT INFORMATION</span><h3>Specifications & details</h3></div>
+        ${technicalHtml}
+      </section>
+      <div class="detail-footer-note">Product information is updated as verified details become available. Contact DRONEX for current availability.</div>`;
     $("#product-modal-backdrop").classList.add("visible");
     document.body.classList.add("no-scroll");
     $("#modal-add-cart")?.addEventListener("click", () => { addToCart(product); closeProduct(); });
     $("#modal-contact")?.addEventListener("click", closeProduct);
     $("#modal-enquire")?.addEventListener("click", closeProduct);
   }
+
   function closeProduct() {
     $("#product-modal-backdrop").classList.remove("visible");
     document.body.classList.remove("no-scroll");
