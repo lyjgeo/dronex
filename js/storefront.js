@@ -21,7 +21,7 @@
   const imageFallback = product => categoryImage(product.categories);
   const productImage = product => {
     const stored = (product.product_images || []).slice().sort((a,b) => Number(a.sort_order)-Number(b.sort_order))[0]?.storage_path;
-    return product.cover_image_url || (stored && /^https?:\\/\\//i.test(stored) ? stored : null) || imageFallback(product);
+    return product.cover_image_url || (stored && /^https?:\/\//i.test(stored) ? stored : null) || imageFallback(product);
   };
   const isAccessory = product => /accessor|part|battery|propeller|charger|component|controller/.test(
     [product.categories?.name, product.categories?.slug, product.name, product.model].join(" ").toLowerCase()
