@@ -170,7 +170,7 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 401) clearSession();
-        throw new Error(data.error || data.message || "Product gallery import failed (" + response.status + ")");
+        throw new Error((data.error || data.message || "Product gallery import failed (" + response.status + ")") + (data.detail ? " — " + JSON.stringify(data.detail) : ""));
       }
       $("import-result").textContent = JSON.stringify(data, null, 2);
       $("import-result").hidden = false;
