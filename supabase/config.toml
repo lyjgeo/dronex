@@ -12,3 +12,6 @@ verify_jwt = false
 
 [functions.paypal-payment]
 verify_jwt = false
+
+[functions.admin-usdt-wallet]
+verify_jwt = false
