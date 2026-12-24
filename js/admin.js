@@ -150,422 +150,226 @@
     setStatus("You have signed out.", "info");
   });
 
-  $("import-button").addEventListener("click", importSelectedDjiProducts);
-  $("import-all-button").addEventListener("click", importAllDjiProductsInBatches);
-  $("select-visible-button").addEventListener("click", selectFirstTwentyVisible);
-  $("clear-selection-button").addEventListener("click", clearDjiSelection);
-  $("dji-product-search").addEventListener("input", filterDjiProducts);
-  $("history-button").addEventListener("click", () => loadImportHistory());
-  $("retry-batch-select").addEventListener("change", updateHistoryActionButtons);
-  $("retry-failed-button").addEventListener("click", retryFailedImages);
-  $("reimport-failed-products-button").addEventListener("click", reimportFailedProductsFromBatch);
 
   async function callGalleryImporter(payload) {
     await refreshSessionIfNeeded();
     const response = await fetch(SUPABASE_URL + "/functions/v1/admin-import-dji-product-galleries", {
       method: "POST",
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: "Bearer " + session.access_token,
-        "Content-Type": "application/json"
-      },
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (response.status === 401) clearSession();
-      throw new Error((data.error || data.message || "Import request failed (" + response.status + ")") +
+      throw new Error((data.error || data.message || "Request failed (" + response.status + ")") +
         (data.detail ? " — " + JSON.stringify(data.detail) : ""));
     }
     return data;
   }
 
-  let importHistoryBatches = new Map();
-
-  async function loadImportHistory(silent = false) {
-    if (!silent) setStatus("Loading import history...", "info");
-    $("history-button").disabled = true;
-    try {
-      const data = await callGalleryImporter({ action: "history" });
-      const batches = data.batches || [];
-      importHistoryBatches = new Map();
-      const select = $("retry-batch-select");
-      select.replaceChildren();
-      const placeholder = document.createElement("option");
-      placeholder.value = "";
-      placeholder.textContent = "Select a batch";
-      select.appendChild(placeholder);
-
-      const lines = [];
-      for (const batch of batches) {
-        const failedImages = (batch.items || []).reduce((count, item) => {
-          const latest = new Map();
-          for (const image of item.images || []) {
-            const key = String(image.image_index);
-            const previous = latest.get(key);
-            if (!previous || Number(image.attempt_no) > Number(previous.attempt_no)) latest.set(key, image);
-          }
-          return count + [...latest.values()].filter(image => image.status === "failed").length;
-        }, 0);
-
-        const failedProductIds = [...new Set((batch.items || [])
-          .filter(item => item.status === "failed" || item.status === "partial")
-          .map(item => item.product_id).filter(Boolean))];
-        importHistoryBatches.set(String(batch.id), { batch, failedImages, failedProductIds });
-        if (failedImages > 0 || failedProductIds.length > 0) {
-          const option = document.createElement("option");
-          option.value = batch.id;
-          option.textContent = new Date(batch.created_at).toLocaleString() + " · " +
-            batch.status + " · " + (batch.total_products || 0) + " products · " +
-            failedProductIds.length + " failed/partial products · " + failedImages + " failed images";
-          select.appendChild(option);
-        }
-
-        lines.push("BATCH " + batch.id);
-        lines.push("  " + batch.status + " | " + batch.total_products + " products | completed " +
-          batch.completed_products + " | partial " + batch.partial_products + " | failed " + batch.failed_products);
-        for (const item of batch.items || []) {
-          lines.push("  PRODUCT " + (item.product_name || item.product_id || "Unknown") +
-            " | " + item.status + " | stage: " + (item.stage || "—") +
-            " | images: " + item.uploaded_count + "/" + item.source_image_count);
-          if (item.error_code || item.error_message) {
-            lines.push("    ERROR " + (item.error_code || "") + " " + (item.error_message || ""));
-          }
-          const latest = new Map();
-          for (const image of item.images || []) {
-            const key = String(image.image_index);
-            const previous = latest.get(key);
-            if (!previous || Number(image.attempt_no) > Number(previous.attempt_no)) latest.set(key, image);
-          }
-          for (const image of latest.values()) {
-            if (image.status === "failed") {
-              lines.push("    IMAGE " + image.image_index + " | attempt " + image.attempt_no +
-                " | " + image.stage + " | HTTP " + (image.http_status || "—") +
-                " | " + (image.error_code || "") + " " + (image.error_message || ""));
-              if (image.source_url) lines.push("      SOURCE " + image.source_url);
-            }
-          }
-        }
-        lines.push("");
-      }
-      $("history-result").textContent = lines.length ? lines.join("\n") : "No import history yet.";
-      $("history-result").hidden = false;
-      updateHistoryActionButtons();
-      if (!silent) setStatus("Loaded " + batches.length + " import batch(es).", "success");
-    } catch (error) {
-      if (!silent) setStatus(error.message || "Unable to load import history.", "error");
-    } finally {
-      $("history-button").disabled = false;
-    }
-  }
-
-  function updateHistoryActionButtons() {
-    const selected = importHistoryBatches.get(String($("retry-batch-select").value));
-    $("retry-failed-button").disabled = !selected || selected.failedImages <= 0;
-    $("reimport-failed-products-button").disabled = !selected || selected.failedProductIds.length === 0;
-  }
-
-  async function reimportFailedProductsFromBatch() {
-    const selected = importHistoryBatches.get(String($("retry-batch-select").value));
-    if (!selected || !selected.failedProductIds.length) return;
-    const ids = selected.failedProductIds;
-    if (!window.confirm(
-      "Create a NEW import batch for " + ids.length + " failed/partial product(s)?\\n\\n" +
-      "The importer will rediscover official product pages and image URLs. Previous logs will be preserved."
-    )) return;
-    const button = $("reimport-failed-products-button");
-    button.disabled = true;
-    button.textContent = "Re-importing...";
-    setStatus("Re-discovering official DJI pages and images for failed/partial products...", "info");
-    try {
-      const result = await callGalleryImporter({ product_ids: ids });
-      $("import-result").textContent = JSON.stringify(result, null, 2);
-      $("import-result").hidden = false;
-      setStatus(
-        "Re-import finished: " + Number(result.completed || 0) + " completed, " +
-        Number(result.partial || 0) + " partial, " + Number(result.failed || 0) +
-        " failed. A new batch was recorded; previous history remains unchanged.",
-        result.failed || result.partial ? "error" : "success"
-      );
-      await loadImportHistory(true);
-    } catch (error) {
-      setStatus(error.message || "Re-import failed.", "error");
-    } finally {
-      button.textContent = "Re-import failed/partial products as a new batch";
-      updateHistoryActionButtons();
-    }
-  }
-
-  async function retryFailedImages() {
-    const batchId = $("retry-batch-select").value;
-    if (!batchId) return;
-    $("retry-failed-button").disabled = true;
-    $("retry-failed-button").textContent = "Retrying...";
-    setStatus("Retrying failed images for the selected batch...", "info");
-    try {
-      const result = await callGalleryImporter({ action: "retry_failed_images", batch_id: batchId });
-      $("import-result").textContent = JSON.stringify(result, null, 2);
-      $("import-result").hidden = false;
-      setStatus("Retry completed. Review the updated import history for the final result.", "success");
-      await loadImportHistory(true);
-    } catch (error) {
-      setStatus(error.message || "Image retry failed.", "error");
-    } finally {
-      $("retry-failed-button").textContent = "Retry failed images";
-      $("retry-failed-button").disabled = !$("retry-batch-select").value;
-    }
-  }
-
   let djiProducts = [];
+  let busy = false;
+  const pageSize = 20;
+  let downloadPage = 1;
+  let readyPage = 1;
+  let activeTab = "download";
+  const downloadSelection = new Set();
+  const readySelection = new Set();
+
+  function showSignedIn(admin) {
+    currentAdmin = admin;
+    $("login-panel").hidden = true;
+    $("admin-panel").hidden = false;
+    $("logout-button").hidden = false;
+    $("admin-email").textContent = admin.user.email;
+    $("admin-role").textContent = admin.role === "super_admin" ? "Super administrator" : "Administrator";
+    loadDjiProducts();
+  }
+
+  $("tab-download").addEventListener("click", () => switchTab("download"));
+  $("tab-ready").addEventListener("click", () => switchTab("ready"));
+  $("download-search").addEventListener("input", () => { downloadPage = 1; renderDownloadList(); });
+  $("ready-search").addEventListener("input", () => { readyPage = 1; renderReadyList(); });
+  $("publication-filter").addEventListener("change", () => { readyPage = 1; readySelection.clear(); renderReadyList(); });
+  $("download-select-page").addEventListener("click", selectDownloadPage);
+  $("download-clear").addEventListener("click", () => { downloadSelection.clear(); renderDownloadList(); });
+  $("ready-select-page").addEventListener("click", selectReadyPage);
+  $("ready-select-all").addEventListener("click", selectAllReady);
+  $("ready-clear").addEventListener("click", () => { readySelection.clear(); renderReadyList(); });
+  $("download-selected").addEventListener("click", downloadSelected);
+  $("retry-selected").addEventListener("click", retrySelected);
+  $("bulk-publish").addEventListener("click", () => bulkSetPublication(true));
+  $("bulk-unpublish").addEventListener("click", () => bulkSetPublication(false));
+  $("download-prev").addEventListener("click", () => { downloadPage = Math.max(1, downloadPage - 1); renderDownloadList(); });
+  $("download-next").addEventListener("click", () => { downloadPage += 1; renderDownloadList(); });
+  $("ready-prev").addEventListener("click", () => { readyPage = Math.max(1, readyPage - 1); renderReadyList(); });
+  $("ready-next").addEventListener("click", () => { readyPage += 1; renderReadyList(); });
+
+  function switchTab(tab) {
+    activeTab = tab;
+    $("download-workspace").hidden = tab !== "download";
+    $("ready-workspace").hidden = tab !== "ready";
+    $("tab-download").classList.toggle("active", tab === "download");
+    $("tab-ready").classList.toggle("active", tab === "ready");
+  }
 
   async function loadDjiProducts() {
-    $("dji-product-list").textContent = "Loading DJI products...";
+    $("download-list").textContent = "正在读取 DJI 商品列表…";
     try {
       const data = await callGalleryImporter({ action: "list_products" });
       djiProducts = data.products || [];
-      renderDjiProducts(djiProducts);
+      downloadPage = 1;
+      readyPage = 1;
+      renderAll();
+      setStatus("已读取 " + djiProducts.length + " 个 DJI 商品。", "success");
     } catch (error) {
-      $("dji-product-list").textContent = error.message || "Unable to load DJI products.";
+      $("download-list").textContent = error.message || "无法读取 DJI 商品列表。";
+      setStatus(error.message || "无法读取 DJI 商品列表。", "error");
     }
   }
 
-  async function toggleProductPublication(product, button, statusNode) {
-    const nextPublished = !product.is_published;
-    const actionText = nextPublished ? "publish" : "unpublish";
-    if (!window.confirm(
-      "Are you sure you want to " + actionText + " this product?\\n\\n" +
-      product.name + "\\n\\n" +
-      (nextPublished
-        ? "The product will become publicly visible according to its existing storefront settings."
-        : "The product will be removed from public storefront listings.")
-    )) return;
-
-    button.disabled = true;
-    const previousText = button.textContent;
-    button.textContent = nextPublished ? "Publishing..." : "Unpublishing...";
-    try {
-      const result = await callGalleryImporter({
-        action: "set_publication",
-        product_id: product.id,
-        is_published: nextPublished
-      });
-      product.is_published = result.product.is_published;
-      statusNode.textContent = product.is_published ? "Currently published" : "Currently unpublished";
-      button.textContent = product.is_published ? "Unpublish" : "Publish";
-      button.classList.toggle("is-published", product.is_published);
-      button.setAttribute("aria-label", (product.is_published ? "Unpublish " : "Publish ") + product.name);
-      setStatus(
-        product.name + (product.is_published ? " is now published." : " is now unpublished."),
-        "success"
-      );
-    } catch (error) {
-      button.textContent = previousText;
-      setStatus(error.message || "Unable to update product publication status.", "error");
-    } finally {
-      button.disabled = false;
-    }
+  function pendingProducts() { return djiProducts.filter(p => p.download_status !== "downloaded"); }
+  function readyProducts() {
+    let list = djiProducts.filter(p => p.download_status === "downloaded");
+    const filter = $("publication-filter").value;
+    if (filter === "published") list = list.filter(p => p.is_published);
+    if (filter === "unpublished") list = list.filter(p => !p.is_published);
+    return list;
+  }
+  function matches(p, query) { return !query || (p.name + " " + p.slug).toLowerCase().includes(query); }
+  function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)); }
+  function filteredReady() { const q = $("ready-search").value.trim().toLowerCase(); return readyProducts().filter(p => matches(p,q)); }
+  function pageSlice(list, page) {
+    const pages = Math.max(1, Math.ceil(list.length / pageSize));
+    const safe = Math.min(page, pages);
+    return { rows:list.slice((safe-1)*pageSize,safe*pageSize), page:safe, pages };
   }
 
-  function renderDjiProducts(products) {
-    const container = $("dji-product-list");
-    container.replaceChildren();
-    if (!products.length) {
-      container.textContent = "No DJI products found.";
-      updateDjiSelectionCount();
-      return;
+  function renderAll() {
+    const pending = pendingProducts();
+    const ready = djiProducts.filter(p => p.download_status === "downloaded");
+    const failed = pending.filter(p => ["failed","partial"].includes(p.download_status)).length;
+    $("download-summary").replaceChildren();
+    [pending.length+" 个待下载",failed+" 个失败或部分失败",ready.length+" 个已完整下载"].forEach(v=>addSummaryChip("download-summary",v));
+    $("ready-summary").replaceChildren();
+    [ready.length+" 个图库完整",ready.filter(p=>p.is_published).length+" 个已发布",ready.filter(p=>!p.is_published).length+" 个未发布"].forEach(v=>addSummaryChip("ready-summary",v));
+    renderDownloadList(); renderReadyList();
+  }
+  function addSummaryChip(id,value){const n=document.createElement("span");n.textContent=value;$(id).appendChild(n);}
+
+  function makeRow(product, mode) {
+    const row=document.createElement("div");row.className="product-row";
+    const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=product.id;
+    const selected=mode==="download"?downloadSelection:readySelection;checkbox.checked=selected.has(product.id);
+    checkbox.addEventListener("change",()=>{
+      if(checkbox.checked){
+        if(mode==="download"&&downloadSelection.size>=20&&!downloadSelection.has(product.id)){checkbox.checked=false;setStatus("每批最多只能选择 20 个待下载商品。","error");return;}
+        selected.add(product.id);
+      }else selected.delete(product.id);
+      updateSelectionCounts();
+    });
+    const main=document.createElement("div");main.className="product-main";
+    const name=document.createElement("div");name.className="product-name";name.textContent=product.name;
+    const meta=document.createElement("div");meta.className="product-meta";meta.textContent=product.slug+" · "+product.image_count+" 张已存储图片";
+    const pill=document.createElement("span");pill.className="status-pill "+product.download_status;
+    pill.textContent=({not_downloaded:"尚未下载",downloading:"下载处理中",partial:"部分下载失败",failed:"下载失败",downloaded:"已完整下载"})[product.download_status]||"状态未知";
+    main.append(name,meta,pill);
+    if(mode==="ready"){
+      const pub=document.createElement("span");pub.className="status-pill "+(product.is_published?"downloaded":"");pub.textContent=product.is_published?"已发布到网站":"尚未发布";main.appendChild(pub);
+    }else if(product.error_message||product.error_code){
+      const err=document.createElement("div");err.className="error-detail";err.textContent=[product.error_code,product.error_message].filter(Boolean).join(" · ");main.appendChild(err);
     }
-    for (const product of products) {
-      const label = document.createElement("label");
-      label.className = "product-option";
-      label.dataset.search = (product.name + " " + product.slug).toLowerCase();
-
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.value = product.id;
-      checkbox.addEventListener("change", () => {
-        const checked = [...container.querySelectorAll('input[type="checkbox"]:checked')];
-        if (checked.length > 20) {
-          checkbox.checked = false;
-          setStatus("A batch can contain at most 20 products.", "error");
-        }
-        updateDjiSelectionCount();
-      });
-
-      const text = document.createElement("span");
-      text.textContent = product.name + " · " + product.product_type;
-      const publicationStatus = document.createElement("small");
-      publicationStatus.className = "publication-status";
-      publicationStatus.textContent = product.is_published ? "Currently published" : "Currently unpublished";
-      const detail = document.createElement("small");
-      detail.textContent = product.slug;
-      text.appendChild(publicationStatus);
-      text.appendChild(detail);
-
-      const publishButton = document.createElement("button");
-      publishButton.type = "button";
-      publishButton.className = "publish-toggle" + (product.is_published ? " is-published" : "");
-      publishButton.textContent = product.is_published ? "Unpublish" : "Publish";
-      publishButton.setAttribute("aria-label", (product.is_published ? "Unpublish " : "Publish ") + product.name);
-      publishButton.addEventListener("click", () => toggleProductPublication(product, publishButton, publicationStatus));
-
-      label.appendChild(checkbox);
-      label.appendChild(text);
-      label.appendChild(publishButton);
-      container.appendChild(label);
+    row.append(checkbox,main);
+    if(mode==="download"&&["failed","partial"].includes(product.download_status)){
+      const retry=document.createElement("button");retry.type="button";retry.className="secondary row-action";retry.textContent="重试";retry.addEventListener("click",()=>retryOne(product));row.appendChild(retry);
     }
-    updateDjiSelectionCount();
+    return row;
   }
 
-  function filterDjiProducts() {
-    const query = $("dji-product-search").value.trim().toLowerCase();
-    for (const label of $("dji-product-list").querySelectorAll(".product-option")) {
-      label.hidden = query && !label.dataset.search.includes(query);
-    }
+  function renderDownloadList(){
+    const list=filteredPending(),page=pageSlice(list,downloadPage);downloadPage=page.page;
+    const box=$("download-list");box.replaceChildren();
+    if(!page.rows.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="没有待下载商品。所有商品图库均已完整下载。";box.appendChild(empty);}
+    else page.rows.forEach(p=>box.appendChild(makeRow(p,"download")));
+    $("download-page-label").textContent="第 "+page.page+" / "+page.pages+" 页 · 共 "+list.length+" 个";
+    $("download-prev").disabled=page.page<=1;$("download-next").disabled=page.page>=page.pages;updateSelectionCounts();
+  }
+  function renderReadyList(){
+    const list=filteredReady(),page=pageSlice(list,readyPage);readyPage=page.page;
+    const box=$("ready-list");box.replaceChildren();
+    if(!page.rows.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="当前筛选条件下没有已下载商品。";box.appendChild(empty);}
+    else page.rows.forEach(p=>box.appendChild(makeRow(p,"ready")));
+    $("ready-page-label").textContent="第 "+page.page+" / "+page.pages+" 页 · 共 "+list.length+" 个";
+    $("ready-prev").disabled=page.page<=1;$("ready-next").disabled=page.page>=page.pages;updateSelectionCounts();
   }
 
-  function selectFirstTwentyVisible() {
-    const container = $("dji-product-list");
-    const checkboxes = [...container.querySelectorAll('.product-option:not([hidden]) input[type="checkbox"]')];
-    let remaining = Math.max(0, 20 - container.querySelectorAll('input[type="checkbox"]:checked').length);
-    for (const checkbox of checkboxes) {
-      if (checkbox.checked || remaining <= 0) continue;
-      checkbox.checked = true;
-      remaining -= 1;
-    }
-    updateDjiSelectionCount();
-    setStatus("Selected visible products up to the 20-product batch limit.", "info");
+  function updateSelectionCounts(){
+    $("download-selection-count").textContent="已选择 "+downloadSelection.size+" / 20";
+    $("download-selected").disabled=busy||downloadSelection.size===0;
+    const retryable=[...downloadSelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&["failed","partial"].includes(p.download_status);});
+    $("retry-selected").disabled=busy||!retryable;
+    $("ready-selection-count").textContent="已选择 "+readySelection.size+" 个商品";
+    $("bulk-publish").disabled=busy||![...readySelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&!p.is_published;});
+    $("bulk-unpublish").disabled=busy||![...readySelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&p.is_published;});
+  }
+  function selectDownloadPage(){pageSlice(filteredPending(),downloadPage).rows.forEach(p=>{if(downloadSelection.size<20||downloadSelection.has(p.id))downloadSelection.add(p.id);});renderDownloadList();}
+  function selectReadyPage(){pageSlice(filteredReady(),readyPage).rows.forEach(p=>readySelection.add(p.id));renderReadyList();}
+  function selectAllReady(){filteredReady().forEach(p=>readySelection.add(p.id));renderReadyList();setStatus("已选择当前筛选条件下全部 "+readySelection.size+" 个商品（包括其他分页）。","info");}
+
+  async function runBusy(message,fn){
+    if(busy)return;busy=true;updateSelectionCounts();setStatus(message,"info");
+    try{await fn();}catch(error){setStatus(error.message||"操作失败。","error");}
+    finally{busy=false;updateSelectionCounts();}
+  }
+  async function downloadSelected(){
+    const ids=[...downloadSelection].slice(0,20);if(!ids.length)return;
+    await runBusy("正在下载所选 "+ids.length+" 个商品的官方图库…",async()=>{
+      const result=await callGalleryImporter({action:"import",product_ids:ids});
+      downloadSelection.clear();$("download-search").value="";await loadDjiProducts();
+      setStatus("本批下载完成："+Number(result.completed||0)+" 个成功，"+Number(result.partial||0)+" 个部分失败，"+Number(result.failed||0)+" 个失败。",result.failed||result.partial?"error":"success");
+    });
+  }
+  async function retryProduct(product){
+    if(product.can_retry_images)return callGalleryImporter({action:"retry_product",product_id:product.id});
+    return callGalleryImporter({action:"import",product_ids:[product.id]});
+  }
+  async function retryOne(product){
+    await runBusy("正在重试 "+product.name+"…",async()=>{
+      const result=await retryProduct(product);await loadDjiProducts();
+      const status=result.status||result.results?.[0]?.status||"unknown";
+      setStatus(product.name+" 重试结果："+status+"。",status==="completed"?"success":"info");
+    });
+  }
+  async function retrySelected(){
+    const products=[...downloadSelection].map(id=>djiProducts.find(p=>p.id===id)).filter(p=>p&&["failed","partial"].includes(p.download_status));
+    if(!products.length)return;
+    await runBusy("正在逐个重试 "+products.length+" 个失败商品…",async()=>{
+      const results=[];
+      for(const p of products){try{results.push(await retryProduct(p));}catch(e){results.push({status:"request_failed",error:e.message});}}
+      downloadSelection.clear();await loadDjiProducts();
+      const ok=results.filter(r=>r.status==="completed"||r.results?.[0]?.status==="completed").length;
+      setStatus("重试结束："+ok+" 个商品已完整下载；其余商品仍留在待下载列表。",ok===results.length?"success":"info");
+    });
+  }
+  async function bulkSetPublication(isPublished){
+    const selected=[...readySelection].map(id=>djiProducts.find(p=>p.id===id)).filter(p=>p&&p.is_published!==isPublished);
+    const ids=selected.map(p=>p.id);if(!ids.length)return;
+    const label=isPublished?"发布到网站首页":"从网站取消发布";
+    if(!window.confirm("确定将选中的 "+ids.length+" 个商品"+label+"吗？"))return;
+    await runBusy("正在批量更新 "+ids.length+" 个商品的发布状态…",async()=>{
+      const result=await callGalleryImporter({action:"set_publication_bulk",product_ids:ids,is_published:isPublished});
+      const updated=new Map((result.products||[]).map(p=>[p.id,p]));
+      djiProducts=djiProducts.map(p=>updated.has(p.id)?{...p,is_published:updated.get(p.id).is_published}:p);
+      readySelection.clear();renderAll();
+      setStatus("已成功更新 "+Number(result.updated_count||0)+" 个商品的发布状态。","success");
+    });
   }
 
-  function clearDjiSelection() {
-    $("dji-product-list").querySelectorAll('input[type="checkbox"]:checked')
-      .forEach(checkbox => { checkbox.checked = false; });
-    updateDjiSelectionCount();
+  async function restoreSession(){
+    if(!session?.access_token){showSignedOut();return;}
+    try{showSignedIn(await verifyAdmin());}
+    catch(error){clearSession();setStatus(error.message||"Please sign in again.","error");}
   }
-
-  function updateDjiSelectionCount() {
-    const selected = $("dji-product-list").querySelectorAll('input[type="checkbox"]:checked').length;
-    $("dji-selection-count").textContent = selected + " / 20 selected";
-    $("import-button").disabled = selected === 0 || selected > 20;
-  }
-
-  async function importAllDjiProductsInBatches() {
-    if (!djiProducts.length) {
-      setStatus("The DJI product list is empty. Refresh the page and try again.", "error");
-      return;
-    }
-    const total = djiProducts.length;
-    const batchCount = Math.ceil(total / 20);
-    if (!window.confirm(
-      "Import official product images for all " + total + " DJI products?\\n\\n" +
-      "The system will run " + batchCount + " sequential batches of up to 20 products. " +
-      "Each batch is recorded separately in import history. Product prices, stock, publication status, SKU activation and purchasing settings will not be changed."
-    )) return;
-
-    const button = $("import-all-button");
-    button.disabled = true;
-    $("import-button").disabled = true;
-    button.textContent = "Importing all products...";
-    $("import-result").hidden = true;
-    const summary = {
-      total_products: total, batch_count: batchCount, completed_batches: 0,
-      failed_requests: 0, completed_products: 0, partial_products: 0,
-      failed_products: 0, batches: []
-    };
-
-    try {
-      for (let offset = 0; offset < total; offset += 20) {
-        const batchProducts = djiProducts.slice(offset, offset + 20);
-        const batchNumber = Math.floor(offset / 20) + 1;
-        $("bulk-import-progress").textContent =
-          "Processing batch " + batchNumber + " / " + batchCount +
-          " · products " + (offset + 1) + "–" + (offset + batchProducts.length) + " of " + total;
-        setStatus("Importing batch " + batchNumber + " of " + batchCount + "...", "info");
-        try {
-          const data = await callGalleryImporter({ product_ids: batchProducts.map(product => product.id) });
-          summary.completed_batches += 1;
-          summary.completed_products += Number(data.completed || 0);
-          summary.partial_products += Number(data.partial || 0);
-          summary.failed_products += Number(data.failed || 0);
-          summary.batches.push({
-            batch_number: batchNumber, batch_id: data.batch_id || null,
-            status: data.status || "unknown",
-            total_products: data.total_products || batchProducts.length,
-            completed: Number(data.completed || 0), partial: Number(data.partial || 0),
-            failed: Number(data.failed || 0)
-          });
-        } catch (error) {
-          summary.failed_requests += 1;
-          summary.batches.push({
-            batch_number: batchNumber, status: "request_failed",
-            error: error.message || String(error)
-          });
-        }
-      }
-      $("import-result").textContent = JSON.stringify(summary, null, 2);
-      $("import-result").hidden = false;
-      $("bulk-import-progress").textContent =
-        "Finished: " + summary.completed_batches + " / " + batchCount +
-        " batches responded; " + summary.completed_products + " completed, " +
-        summary.partial_products + " partial, " + summary.failed_products +
-        " failed products; " + summary.failed_requests + " failed requests.";
-      if (summary.failed_products || summary.partial_products || summary.failed_requests) {
-        setStatus("Bulk import finished with errors or partial results. Review each batch in import history.", "error");
-      } else {
-        setStatus("Bulk import completed for all " + total + " products.", "success");
-      }
-      await loadImportHistory(true);
-    } finally {
-      button.disabled = false;
-      button.textContent = "Import all DJI products in batches";
-      updateDjiSelectionCount();
-    }
-  }
-
-  async function importSelectedDjiProducts() {
-    const selectedIds = [...$("dji-product-list").querySelectorAll('input[type="checkbox"]:checked')]
-      .map(input => input.value);
-    if (!selectedIds.length || selectedIds.length > 20) {
-      setStatus("Select between 1 and 20 DJI products.", "error");
-      return;
-    }
-    setStatus("Importing official DJI product images for " + selectedIds.length + " product(s)...", "info");
-    $("import-button").disabled = true;
-    $("import-button").textContent = "Importing...";
-    $("import-result").hidden = true;
-    try {
-      const data = await callGalleryImporter({ product_ids: selectedIds });
-      $("import-result").textContent = JSON.stringify(data, null, 2);
-      $("import-result").hidden = false;
-      if (data.status === "completed") {
-        setStatus("DJI image import completed for " + data.completed + " product(s).", "success");
-      } else if (data.status === "partial") {
-        setStatus("DJI image import finished with partial failures. Review the batch history below.", "info");
-      } else {
-        setStatus("DJI image import failed for one or more products. Review the batch history below.", "error");
-      }
-      await loadImportHistory(true);
-    } catch (error) {
-      setStatus(error.message || "Product gallery import failed.", "error");
-    } finally {
-      $("import-button").textContent = "Import selected products";
-      updateDjiSelectionCount();
-    }
-  }
-
-  async function restoreSession() {
-    if (!session?.access_token) {
-      showSignedOut();
-      return;
-    }
-    try {
-      const admin = await verifyAdmin();
-      showSignedIn(admin);
-    } catch (error) {
-      clearSession();
-      setStatus(error.message || "Please sign in again.", "error");
-    }
-  }
-
   showSignedOut();
   restoreSession();
 })();
