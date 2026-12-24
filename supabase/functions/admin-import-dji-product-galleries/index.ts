@@ -111,6 +111,17 @@ Deno.serve(async (req: Request) => {
 
   const DJI_BRAND_ID = "5e2bc68a-cec0-4fae-854f-2360f30e7545";
 
+  if (action === "list_products") {
+    const { data, error } = await supabase
+      .from("products")
+      .select("id,name,slug,is_published,product_type,cover_image_url")
+      .eq("brand_id", DJI_BRAND_ID)
+      .order("name", { ascending: true })
+      .limit(500);
+    if (error) return json({ error: "Unable to load DJI product list", detail: errorInfo(error) }, 500);
+    return json({ products: data || [], max_batch_size: 20 });
+  }
+
   async function processImage(
     itemId: string,
     product: { id: string; name: string; slug: string },
