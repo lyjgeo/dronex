@@ -194,3 +194,40 @@ body{background:#fff;color:#263445;font-family:Inter,"DM Sans",Arial,sans-serif}
  .footer-main{grid-template-columns:1fr 1fr}
 }
 @media(max-width:420px){.product-card-image{height:128px}.coze-category-image{height:112px}.filter-tab{padding:8px 10px;font-size:9px}}
+
+
+/* DRONEX bright product detail presentation */
+.product-modal{background:#fff;color:#263445;border:1px solid #e8edf2;border-radius:16px;padding:28px;box-shadow:0 24px 80px rgba(24,42,58,.18)}
+.modal-close{color:#526171;background:#f5f7fa;border-radius:50%;width:36px;height:36px;font-size:24px}
+.modal-product-layout.detail-layout{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:34px;align-items:start}
+.detail-topline{display:flex;gap:10px;flex-wrap:wrap;margin:2px 48px 20px 0}
+.detail-topline span{padding:6px 10px;border:1px solid #e8edf2;border-radius:20px;color:#617284;background:#f8fafc;font-size:10px}
+.modal-product-image.detail-image{height:390px;border:1px solid #edf0f3;border-radius:12px;background:#f7f9fb;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.modal-product-image.detail-image img{display:block;width:100%;height:100%;object-fit:contain;padding:18px}
+.modal-product-copy.detail-copy{padding:10px 4px 10px 0}
+.detail-kicker{font-size:10px;letter-spacing:.14em;font-weight:700;color:#3987bd}
+.detail-copy h2{font-family:Inter,"DM Sans",Arial,sans-serif;font-size:34px;font-weight:700;letter-spacing:-.04em;color:#263445;margin:10px 0}
+.detail-copy .modal-model{font-size:12px;color:#7b8996}
+.detail-price-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 16px;padding:14px 0;border-block:1px solid #edf0f3}
+.detail-price-line .modal-price{margin:0;color:#263445;font-size:21px}
+.detail-stock{font-size:10px;color:#7b8996;background:#f5f7fa;border-radius:20px;padding:7px 10px}
+.detail-description{font-size:13px;line-height:1.8;color:#657383}
+.detail-actions{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 14px}
+.detail-shipping{font-size:10px;line-height:1.6;color:#87939e}
+.detail-spec-section{margin-top:28px;padding:22px;border:1px solid #e8edf2;border-radius:12px;background:#fbfcfd}
+.detail-spec-section h3{margin-top:7px;font-size:19px;color:#263445}
+.detail-pending{margin-top:15px;padding:14px;background:#f5f7fa;border-radius:8px;color:#748291;font-size:12px;line-height:1.7}
+.detail-spec-list{margin-top:15px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.detail-spec-list>div{padding:12px;background:#f5f7fa;border-radius:8px;display:flex;flex-direction:column;gap:6px}
+.detail-spec-list span{font-size:10px;color:#84919d;text-transform:capitalize}
+.detail-spec-list strong{font-size:12px;color:#34465a;overflow-wrap:anywhere}
+.detail-footer-note{margin-top:16px;font-size:10px;line-height:1.6;color:#8b97a2}
+@media(max-width:680px){
+ .product-modal{width:calc(100% - 20px);max-height:92vh;padding:18px}
+ .modal-product-layout.detail-layout{grid-template-columns:1fr;gap:18px}
+ .modal-product-image.detail-image{height:260px}
+ .modal-product-copy.detail-copy{padding:0}
+ .detail-copy h2{font-size:28px}
+ .detail-spec-section{padding:16px}
+ .detail-spec-list{grid-template-columns:1fr}
+}
