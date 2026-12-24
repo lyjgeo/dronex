@@ -8,6 +8,7 @@
 
   let session = readSession();
   let currentAdmin = null;
+  let galleryImportStarted = false;
 
   function readSession() {
     try {
@@ -56,8 +57,12 @@
     $("logout-button").hidden = false;
     $("admin-email").textContent = admin.user.email;
     $("admin-role").textContent = admin.role === "super_admin" ? "Super administrator" : "Administrator";
-    $("import-button").disabled = false;
-    setStatus("Administrator verified. You can now import the DJI Mic 3 product gallery.", "success");
+    $("import-button").hidden = true;
+    $("import-button").disabled = true;
+    if (!galleryImportStarted) {
+      galleryImportStarted = true;
+      importGalleryAutomatically();
+    }
   }
 
   async function authRequest(path, body) {
@@ -149,10 +154,8 @@
     setStatus("You have signed out.", "info");
   });
 
-  $("import-button").addEventListener("click", async () => {
-    hideStatus();
-    $("import-button").disabled = true;
-    $("import-button").textContent = "Importing gallery...";
+  async function importGalleryAutomatically() {
+    setStatus("Administrator verified. Importing the DJI Mic 3 product gallery automatically...", "info");
     $("import-result").hidden = true;
     try {
       await refreshSessionIfNeeded();
@@ -168,18 +171,21 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 401) clearSession();
-        throw new Error(data.error || data.message || "Gallery import failed (" + response.status + ")");
+        throw new Error(data.error || data.message || "Automatic gallery import failed (" + response.status + ")");
       }
       $("import-result").textContent = JSON.stringify(data, null, 2);
       $("import-result").hidden = false;
-      setStatus("Import request completed. Please check the result below.", "success");
+      if (data.uploaded > 0 && data.failed === 0) {
+        setStatus("DJI Mic 3 gallery imported successfully: " + data.uploaded + " images.", "success");
+      } else if (data.uploaded > 0) {
+        setStatus("Gallery import partially completed: " + data.uploaded + " uploaded, " + data.failed + " failed. Details are shown below.", "info");
+      } else {
+        setStatus("Gallery import did not complete. Details are shown below.", "error");
+      }
     } catch (error) {
-      setStatus(error.message || "Gallery import failed.", "error");
-    } finally {
-      $("import-button").disabled = false;
-      $("import-button").textContent = "Import DJI Mic 3 gallery";
+      setStatus(error.message || "Automatic gallery import failed.", "error");
     }
-  });
+  }
 
   async function restoreSession() {
     if (!session?.access_token) {
