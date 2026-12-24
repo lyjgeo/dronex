@@ -61,3 +61,136 @@ html[dir="rtl"] .hero-copy{text-align:right}html[dir="rtl"] .hero-proof{justify-
   .hero-banner .hero-copy .button{min-height:38px;padding:0 15px}
   .catalog-section,.categories-section{padding-top:48px;padding-bottom:48px}
 }
+
+
+/* Coze-inspired bright DRONEX storefront */
+:root{--ink:#263445;--ink-2:#34465a;--panel:#fff;--line:#e8edf2;--muted:#778391;--muted-2:#98a6b2;--white:#263445;--lime:#4a9fe8;--cyan:#8fc8ef;--max:1440px;--surface:#f5f7fa;--buy:#f28c38}
+html{scroll-padding-top:100px}
+body{background:#fff;color:#263445;font-family:Inter,"DM Sans",Arial,sans-serif}
+.container{width:min(1440px,calc(100% - 80px))}
+.announcement{height:32px;background:#edf6fd;color:#456c8c;font-size:10px;letter-spacing:.02em}
+.announcement a{font-size:10px;color:#2f7fb9}
+.site-header{height:72px;background:rgba(255,255,255,.96);border-bottom:1px solid #e8edf2;box-shadow:0 2px 12px rgba(38,52,69,.025)}
+.brand-word{color:#263445;font-size:22px;letter-spacing:.04em}
+.brand-symbol i{border-color:#4a9fe8}
+.brand-symbol i:nth-child(4){background:#4a9fe8}
+.main-nav a{color:#526171;font-size:12px}
+.main-nav a:hover,.main-nav a.active{color:#2f7fb9}
+.main-nav a.active:after{background:#4a9fe8}
+.header-search{border:1px solid #e8edf2;background:#f5f7fa;color:#778391}
+.header-search input{color:#263445}
+.header-search input::placeholder{color:#98a2ad}
+.icon-link,.cart-button{color:#263445}
+.cart-button b{background:#f28c38;color:#fff}
+.mobile-menu-button{color:#263445}
+.coze-hero{width:min(1440px,calc(100% - 80px));height:360px;margin:24px auto 0;position:relative;overflow:hidden;border-radius:18px;background:#eef5fa}
+.coze-hero-image{position:absolute;inset:0;background-image:linear-gradient(90deg,rgba(246,250,253,.96) 0%,rgba(246,250,253,.82) 35%,rgba(246,250,253,.08) 76%),url("../assets/hero.jpg");background-size:cover;background-position:center 48%}
+.coze-hero-content{position:relative;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:42px 56px}
+.coze-kicker,.coze-section-heading>div>span,.coze-brands .container>span{font-size:10px;font-weight:700;letter-spacing:.16em;color:#2f7fb9}
+.coze-hero h1{max-width:500px;margin:12px 0 10px;font-size:clamp(36px,4vw,50px);line-height:1.08;letter-spacing:-.045em;font-weight:650;color:#263445}
+.coze-hero-content>p:not(.coze-kicker){font-size:15px;color:#5f7080}
+.coze-button{display:inline-flex;align-items:center;gap:24px;margin-top:24px;padding:0 22px;height:44px;border-radius:8px;background:#f28c38;color:#fff;font-size:12px;font-weight:700;text-transform:uppercase;transition:.2s}
+.coze-button:hover{background:#dd7b2b;transform:translateY(-1px)}
+.section{padding:64px 0;border:0}
+.coze-section-heading{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:24px}
+.coze-section-heading h2{margin-top:8px;font-size:30px;line-height:1.15;font-weight:650;letter-spacing:-.04em;color:#263445}
+.coze-section-heading>p{max-width:340px;color:#778391;font-size:12px}
+.coze-section-heading>a{color:#2f7fb9;font-size:12px;font-weight:600}
+.coze-category-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.coze-category-card{overflow:hidden;border:1px solid #e8edf2;border-radius:12px;background:#fff;transition:border-color .2s,box-shadow .2s}
+.coze-category-card:hover{border-color:#bcd8ec;box-shadow:0 8px 24px rgba(38,52,69,.05)}
+.coze-category-card>a{display:block;color:inherit}
+.coze-category-image{height:150px;background:#f5f7fa;display:flex;align-items:center;justify-content:center;padding:12px}
+.coze-category-image img{width:100%;height:100%;object-fit:contain}
+.coze-category-info{padding:12px 13px;border-top:1px solid #e8edf2}
+.coze-category-info b{display:block;font-size:12px;color:#263445}
+.coze-category-info small{display:block;margin-top:5px;color:#98a2ad;font-size:10px}
+.coze-catalog{background:#fff}
+.coze-catalog-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0;border-top:1px solid #e8edf2;border-bottom:1px solid #e8edf2;margin-bottom:20px}
+.catalog-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.filter-tab{padding:9px 14px;border:1px solid transparent;border-radius:8px;color:#657383;background:transparent;font-size:11px}
+.filter-tab:hover{background:#f5f7fa;color:#263445}
+.filter-tab.active{border-color:#d7e9f7;background:#edf6fd;color:#2f7fb9}
+.catalog-controls{display:flex;align-items:center;gap:14px;color:#778391;font-size:11px}
+.catalog-controls select{height:36px;padding:0 30px 0 11px;border:1px solid #e8edf2;border-radius:8px;background:#fff;color:#263445;font-size:11px}
+.coze-product-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.store-product-card{min-width:0;overflow:hidden;border:1px solid #e8edf2;border-radius:12px;background:#fff;transition:border-color .2s,box-shadow .2s}
+.store-product-card:hover{border-color:#c9ddeb;box-shadow:0 8px 24px rgba(38,52,69,.055)}
+.product-image-button{display:block;width:100%;border:0;background:#f5f7fa}
+.product-card-image{height:205px;position:relative;overflow:hidden;background:#f5f7fa}
+.product-card-image img{width:100%;height:100%;object-fit:contain;padding:13px;transition:transform .25s}
+.store-product-card:hover .product-card-image img{transform:scale(1.035)}
+.product-tag{position:absolute;top:11px;left:11px;padding:5px 8px;border-radius:5px;background:#fff;color:#647486;font-size:9px;border:1px solid #e8edf2}
+.product-quick{display:none}
+.store-product-info{padding:14px}
+.product-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#8a97a4;font-size:9px}
+.stock-label.available{color:#36835c}
+.product-name{display:block;margin-top:8px;text-align:left;color:#263445;font-size:14px;line-height:1.4;font-weight:650}
+.store-product-info>p{margin-top:6px;color:#778391;font-size:10px;line-height:1.55;min-height:32px}
+.product-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #edf0f3}
+.product-card-bottom strong{color:#263445;font-size:14px;font-weight:700}
+.add-cart-button{width:34px;height:34px;border-radius:8px;background:#f28c38;color:white;font-size:19px}
+.add-cart-button:disabled{background:#e9edf1;color:#98a2ad;cursor:not-allowed}
+.coze-footnote{margin-top:20px;color:#98a2ad;font-size:10px}
+.coze-accessories{background:#f5f7fa}
+.coze-accessories .store-product-card{background:#fff}
+.coze-accessory-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.coze-accessory-grid .product-card-image{height:185px}
+.coze-brands{padding:34px 0;background:#fff;border-block:1px solid #e8edf2}
+.coze-brands .container{display:flex;align-items:center;justify-content:space-between;gap:30px}
+#brand-list{display:flex;align-items:center;gap:clamp(24px,5vw,70px);color:#758393}
+#brand-list b{font-size:18px;letter-spacing:.03em}
+.coze-contact{background:#fff;padding:64px 0}
+.coze-contact .contact-layout{display:grid;grid-template-columns:1fr 1fr;gap:60px}
+.coze-contact .contact-layout h2{color:#263445;font-size:42px}
+.coze-contact .contact-layout>div>p{color:#778391}
+.coze-contact .contact-form{background:#f5f7fa;border:1px solid #e8edf2;border-radius:14px;box-shadow:none}
+.coze-contact .contact-form label{color:#526171}
+.coze-contact input,.coze-contact select,.coze-contact textarea{background:#fff;border-color:#e1e7ed;color:#263445}
+.site-footer{background:#f5f7fa;border-top:1px solid #e8edf2;color:#263445}
+.footer-brand .brand-word{color:#263445}
+.footer-brand p,.footer-main a,.footer-main span,.footer-bottom{color:#778391}
+.footer-main h4{color:#526171}
+.footer-main a:hover{color:#2f7fb9}
+.drawer-backdrop{background:rgba(26,42,58,.28)}
+.cart-drawer{background:#fff;color:#263445;border-left:1px solid #e8edf2}
+.drawer-header h3,.cart-line-info b,.cart-total b{color:#263445}
+.cart-line-info small,.drawer-footer p,.cart-total span{color:#778391}
+.cart-line-info strong{color:#263445}
+.product-modal{background:#fff;color:#263445}
+.modal-product-copy h2,.modal-price{color:#263445}
+.modal-product-copy>p,.modal-product-copy small{color:#778391}
+.catalog-loading,.catalog-empty{color:#778391}
+@media(max-width:1100px){.coze-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.coze-product-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){
+ .container{width:calc(100% - 36px)}
+ .announcement{height:30px}
+ .site-header{height:66px}
+ .coze-hero{width:calc(100% - 28px);height:320px;margin-top:14px;border-radius:14px}
+ .coze-hero-image{background-position:60% center;background-image:linear-gradient(90deg,rgba(246,250,253,.96),rgba(246,250,253,.65) 58%,rgba(246,250,253,.1)),url("../assets/hero.jpg")}
+ .coze-hero-content{padding:25px}
+ .coze-hero h1{max-width:300px;font-size:34px}
+ .coze-hero-content>p:not(.coze-kicker){font-size:12px;max-width:250px}
+ .section{padding:46px 0}
+ .coze-section-heading{align-items:flex-start;flex-direction:column;gap:8px}
+ .coze-section-heading h2{font-size:25px}
+ .coze-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .coze-category-image{height:130px}
+ .coze-catalog-toolbar{align-items:flex-start;flex-direction:column}
+ .catalog-controls{width:100%;justify-content:space-between}
+ .coze-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .product-card-image{height:150px}
+ .store-product-info{padding:10px}
+ .product-name{font-size:12px}
+ .store-product-info>p{font-size:9px;min-height:38px}
+ .product-card-bottom strong{font-size:12px}
+ .coze-accessory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .coze-accessory-grid .product-card-image{height:145px}
+ .coze-brands .container{align-items:flex-start;flex-direction:column}
+ #brand-list{width:100%;justify-content:space-between;gap:12px;flex-wrap:wrap}
+ #brand-list b{font-size:14px}
+ .coze-contact .contact-layout{grid-template-columns:1fr;gap:28px}
+ .coze-contact .contact-layout h2{font-size:34px}
+ .footer-main{grid-template-columns:1fr 1fr}
+}
+@media(max-width:420px){.product-card-image{height:128px}.coze-category-image{height:112px}.filter-tab{padding:8px 10px;font-size:9px}}
