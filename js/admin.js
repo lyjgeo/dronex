@@ -57,7 +57,7 @@
     $("admin-email").textContent = admin.user.email;
     $("admin-role").textContent = admin.role === "super_admin" ? "Super administrator" : "Administrator";
     $("import-button").disabled = false;
-    setStatus("Administrator verified. You can now import the DJI Mic 3 preview image.", "success");
+    setStatus("Administrator verified. You can now import the DJI Mic 3 product gallery.", "success");
   }
 
   async function authRequest(path, body) {
@@ -152,11 +152,11 @@
   $("import-button").addEventListener("click", async () => {
     hideStatus();
     $("import-button").disabled = true;
-    $("import-button").textContent = "Importing image...";
+    $("import-button").textContent = "Importing gallery...";
     $("import-result").hidden = true;
     try {
       await refreshSessionIfNeeded();
-      const response = await fetch(SUPABASE_URL + "/functions/v1/admin-import-dji-mic3-image", {
+      const response = await fetch(SUPABASE_URL + "/functions/v1/admin-import-dji-mic3-gallery", {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
@@ -168,16 +168,16 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 401) clearSession();
-        throw new Error(data.error || data.message || "Image import failed (" + response.status + ")");
+        throw new Error(data.error || data.message || "Gallery import failed (" + response.status + ")");
       }
       $("import-result").textContent = JSON.stringify(data, null, 2);
       $("import-result").hidden = false;
       setStatus("Import request completed. Please check the result below.", "success");
     } catch (error) {
-      setStatus(error.message || "Image import failed.", "error");
+      setStatus(error.message || "Gallery import failed.", "error");
     } finally {
       $("import-button").disabled = false;
-      $("import-button").textContent = "Import DJI Mic 3 image";
+      $("import-button").textContent = "Import DJI Mic 3 gallery";
     }
   });
 
