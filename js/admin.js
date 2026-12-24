@@ -49,18 +49,6 @@
     $("login-button").textContent = "Sign in";
   }
 
-  function showSignedIn(admin) {
-    currentAdmin = admin;
-    $("login-panel").hidden = true;
-    $("admin-panel").hidden = false;
-    $("logout-button").hidden = false;
-    $("admin-email").textContent = admin.user.email;
-    $("admin-role").textContent = admin.role === "super_admin" ? "Super administrator" : "Administrator";
-    $("import-button").hidden = false;
-    $("import-button").disabled = true;
-    loadDjiProducts().then(() => loadImportHistory(true));
-  }
-
   async function authRequest(path, body) {
     const response = await fetch(SUPABASE_URL + path, {
       method: "POST",
