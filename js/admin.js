@@ -228,7 +228,7 @@
     return list;
   }
   function matches(p, query) { return !query || (p.name + " " + p.slug).toLowerCase().includes(query); }
-  function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)).filter(p => downloadFilter === "failed" ? ["failed","partial"].includes(p.download_status) : true); }
+  function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)).filter(p => downloadFilter === "failed" ? ["failed","partial"].includes(p.download_status) : downloadFilter === "not_started" ? p.download_status === "not_downloaded" : downloadFilter === "downloading" ? p.download_status === "downloading" : true); }
   function filteredReady() { const q = $("ready-search").value.trim().toLowerCase(); return readyProducts().filter(p => matches(p,q)); }
   function pageSlice(list, page) {
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
@@ -241,12 +241,15 @@
     const pending = pendingProducts();
     const ready = djiProducts.filter(p => p.download_status === "downloaded");
     const failed = pending.filter(p => ["failed","partial"].includes(p.download_status)).length;
+    const notStarted = pending.filter(p => p.download_status === "not_downloaded").length;
+    const downloading = pending.filter(p => p.download_status === "downloading").length;
     $("download-summary").replaceChildren();
-    addSummaryChip("download-summary",pending.length+" 个待下载（含失败）",()=>{switchTab("download");downloadFilter="all";$("download-search").value="";renderDownloadList();});
-    addSummaryChip("download-summary",failed+" 个失败或部分失败",()=>{switchTab("download");downloadFilter="failed";$("download-search").value="";renderDownloadList();});
-    addSummaryChip("download-summary",ready.length+" 个已完整下载",()=>{switchTab("ready");$("publication-filter").value="all";readyPage=1;renderReadyList();});
+    addSummaryChip("download-summary",pending.length+" 个待下载（含失败）",()=>{switchTab("download");downloadFilter="all";$("download-search").value="";downloadPage=1;renderDownloadList();});
+    addSummaryChip("download-summary",notStarted+" 个尚未尝试",()=>{switchTab("download");downloadFilter="not_started";$("download-search").value="";downloadPage=1;renderDownloadList();});
+    addSummaryChip("download-summary",downloading+" 个下载处理中",()=>{switchTab("download");downloadFilter="downloading";$("download-search").value="";downloadPage=1;renderDownloadList();});
+    addSummaryChip("download-summary",failed+" 个失败或部分失败",()=>{switchTab("download");downloadFilter="failed";$("download-search").value="";downloadPage=1;renderDownloadList();});
     $("ready-summary").replaceChildren();
-    addSummaryChip("ready-summary",ready.length+" 个图库完整",()=>{$("publication-filter").value="all";readyPage=1;renderReadyList();});
+    addSummaryChip("ready-summary",ready.length+" 个图库完整",()=>{$("publication-filter").value="all";readyPage=1;readySelection.clear();renderReadyList();});
     addSummaryChip("ready-summary",ready.filter(p=>p.is_published).length+" 个已发布",()=>{$("publication-filter").value="published";readyPage=1;readySelection.clear();renderReadyList();});
     addSummaryChip("ready-summary",ready.filter(p=>!p.is_published).length+" 个未发布",()=>{$("publication-filter").value="unpublished";readyPage=1;readySelection.clear();renderReadyList();});
     renderDownloadList(); renderReadyList();
@@ -300,7 +303,7 @@
 
   function addSummaryChip(id,value,onClick){
     const n=document.createElement("button");n.type="button";n.className="summary-chip";n.textContent=value;
-    n.addEventListener("click",onClick);$(id).appendChild(n);
+    n.setAttribute("aria-label",value+"，点击筛选商品");n.title="点击查看对应商品";n.style.cursor="pointer";n.addEventListener("click",onClick);$(id).appendChild(n);
   }
 
   function makeRow(product, mode) {
