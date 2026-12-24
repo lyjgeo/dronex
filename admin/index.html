@@ -66,10 +66,21 @@
         <button class="primary" id="import-button" type="button">Import DJI Air 3S gallery</button>
         <pre id="import-result" hidden></pre>
       </div>
+      <div class="task" style="margin-top:16px">
+        <h2>Import history and recovery</h2>
+        <p>Review the latest import batches, inspect product and image errors, and retry failed image downloads or uploads without repeating successful images.</p>
+        <button class="secondary" id="history-button" type="button">Refresh import history</button>
+        <label for="retry-batch-select">Select an import batch with failed images</label>
+        <select id="retry-batch-select" style="display:block;width:100%;height:44px;border:1px solid #dce3eb;border-radius:9px;padding:0 12px;font:inherit;color:var(--ink);margin-top:8px">
+          <option value="">No batch selected</option>
+        </select>
+        <button class="primary" id="retry-failed-button" type="button" disabled>Retry failed images</button>
+        <pre id="history-result" hidden></pre>
+      </div>
     </section>
     <div id="status" class="status info" role="status" hidden></div>
     <div class="footer">DRONEX · Authorized administrators only</div>
   </main>
-  <script src="../js/admin.js?v=20261224-5"></script>
+  <script src="../js/admin.js?v=20261224-6"></script>
 </body>
 </html>
