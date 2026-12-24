@@ -154,7 +154,10 @@
       ]);
       if (!productsResponse.ok) throw new Error("Product catalog request failed (" + productsResponse.status + ")");
       if (!categoriesResponse.ok) throw new Error("Category request failed (" + categoriesResponse.status + ")");
-      state.products = await productsResponse.json();
+      state.products = (await productsResponse.json()).filter(product => {
+        const marker = [product.name, product.slug, product.model].join(" ").toLowerCase();
+        return !/(^|[\\s_-])(test|testing|do not ship|sample)([\\s_-]|$)/.test(marker);
+      });
       state.categories = await categoriesResponse.json();
       renderCategories();
       renderBrands();
