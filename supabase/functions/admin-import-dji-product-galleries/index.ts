@@ -390,7 +390,7 @@ Deno.serve(async (req: Request) => {
         ? html.slice(html.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
         : product.name;
       const candidateUrls: string[] = [];
-      const urlPattern = /https?:\/\/[^"'\\s<>]+/gi;
+      const urlPattern = /https?:\/\/[^"'\s<>]+/gi;
       for (const match of html.matchAll(urlPattern)) {
         const raw = match[0].replace(/[),;]+$/, "");
         try {
