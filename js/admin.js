@@ -157,6 +157,8 @@
 
   let djiProducts = [];
   let busy = false;
+  let downloadProgress = null;
+  let progressPolling = false;
   const pageSize = 20;
   let downloadPage = 1;
   let readyPage = 1;
@@ -234,6 +236,7 @@
   }
 
   function renderAll() {
+    renderDownloadProgress();
     const pending = pendingProducts();
     const ready = djiProducts.filter(p => p.download_status === "downloaded");
     const failed = pending.filter(p => ["failed","partial"].includes(p.download_status)).length;
@@ -243,6 +246,53 @@
     [ready.length+" 个图库完整",ready.filter(p=>p.is_published).length+" 个已发布",ready.filter(p=>!p.is_published).length+" 个未发布"].forEach(v=>addSummaryChip("ready-summary",v));
     renderDownloadList(); renderReadyList();
   }
+  function renderDownloadProgress() {
+    const panel = $("download-progress");
+    if (!panel) return;
+    if (!downloadProgress) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    const products = downloadProgress.ids.map(id => djiProducts.find(p => p.id === id)).filter(Boolean);
+    const done = products.filter(p => p.latest_import_status === "completed" || p.download_status === "downloaded" || p.latest_import_status === "partial" || p.latest_import_status === "failed").length;
+    const running = products.filter(p => p.latest_import_status === "running" || p.download_status === "downloading").length;
+    const waiting = Math.max(0, downloadProgress.ids.length - done - running);
+    const imageTotal = products.reduce((sum,p) => sum + Number(p.source_image_count || 0), 0);
+    const imageDone = products.reduce((sum,p) => sum + Number(p.uploaded_count || 0) + Number(p.failed_count || 0), 0);
+    const current = products.find(p => p.latest_import_status === "running" || p.download_status === "downloading");
+    $("download-progress-title").textContent = downloadProgress.label + " · 商品 " + done + " / " + downloadProgress.ids.length + " 个已处理";
+    $("download-progress-meta").textContent = "正在处理 " + running + " 个 · 等待 " + waiting + " 个" + (imageTotal ? " · 图片 " + Math.min(imageDone,imageTotal) + " / " + imageTotal + " 张" : "");
+    $("download-progress-bar").max = downloadProgress.ids.length || 1;
+    $("download-progress-bar").value = done;
+    $("download-progress-current").textContent = current
+      ? "当前商品：" + current.name + (Number(current.source_image_count || 0) > 0
+          ? " · 图片 " + (Number(current.uploaded_count || 0) + Number(current.failed_count || 0)) + " / " + current.source_image_count + " 张"
+          : " · 正在读取 DJI 官方商品页面")
+      : waiting ? "正在准备下一个商品…" : "本批商品已处理完毕，正在确认最终结果…";
+    const details = products.map(p => {
+      const state = p.latest_import_status === "running" || p.download_status === "downloading" ? "下载中"
+        : p.latest_import_status === "completed" || p.download_status === "downloaded" ? "已完成"
+        : p.latest_import_status === "partial" ? "部分失败"
+        : p.latest_import_status === "failed" ? "失败"
+        : "等待中";
+      const count = Number(p.source_image_count || 0);
+      const progress = count ? " · " + (Number(p.uploaded_count || 0) + Number(p.failed_count || 0)) + "/" + count + " 张" : "";
+      return p.name + "：" + state + progress;
+    });
+    $("download-progress-details").textContent = details.join("；");
+  }
+
+  async function pollDownloadProgress() {
+    if (!progressPolling || !downloadProgress) return;
+    try {
+      const data = await callGalleryImporter({ action: "list_products" });
+      djiProducts = data.products || djiProducts;
+      renderAll();
+    } catch (_) { /* A transient poll failure must not interrupt the download request. */ }
+    if (progressPolling) window.setTimeout(pollDownloadProgress, 1600);
+  }
+
   function addSummaryChip(id,value){const n=document.createElement("span");n.textContent=value;$(id).appendChild(n);}
 
   function makeRow(product, mode) {
@@ -312,9 +362,21 @@
   async function downloadSelected(){
     const ids=[...downloadSelection].slice(0,20);if(!ids.length)return;
     await runBusy("正在下载所选 "+ids.length+" 个商品的官方图库…",async()=>{
-      const result=await callGalleryImporter({action:"import",product_ids:ids});
-      downloadSelection.clear();$("download-search").value="";await loadDjiProducts();
-      setStatus("本批下载完成："+Number(result.completed||0)+" 个成功，"+Number(result.partial||0)+" 个部分失败，"+Number(result.failed||0)+" 个失败。",result.failed||result.partial?"error":"success");
+      downloadProgress = { ids, label: "批量下载进度" };
+      renderDownloadProgress();
+      progressPolling = true;
+      window.setTimeout(pollDownloadProgress, 300);
+      try {
+        const result=await callGalleryImporter({action:"import",product_ids:ids});
+        progressPolling = false;
+        await loadDjiProducts();
+        downloadSelection.clear();$("download-search").value="";
+        setStatus("本批下载完成："+Number(result.completed||0)+" 个成功，"+Number(result.partial||0)+" 个部分失败，"+Number(result.failed||0)+" 个失败。",result.failed||result.partial?"error":"success");
+      } finally {
+        progressPolling = false;
+        downloadProgress = null;
+        renderDownloadProgress();
+      }
     });
   }
   async function retryProduct(product){
@@ -332,11 +394,23 @@
     const products=[...downloadSelection].map(id=>djiProducts.find(p=>p.id===id)).filter(p=>p&&["failed","partial"].includes(p.download_status));
     if(!products.length)return;
     await runBusy("正在逐个重试 "+products.length+" 个失败商品…",async()=>{
+      const ids=products.map(p=>p.id);
+      downloadProgress = { ids, label: "失败商品重试进度" };
+      renderDownloadProgress();
+      progressPolling = true;
+      window.setTimeout(pollDownloadProgress, 300);
       const results=[];
-      for(const p of products){try{results.push(await retryProduct(p));}catch(e){results.push({status:"request_failed",error:e.message});}}
-      downloadSelection.clear();await loadDjiProducts();
-      const ok=results.filter(r=>r.status==="completed"||r.results?.[0]?.status==="completed").length;
-      setStatus("重试结束："+ok+" 个商品已完整下载；其余商品仍留在待下载列表。",ok===results.length?"success":"info");
+      try {
+        for(const p of products){try{results.push(await retryProduct(p));}catch(e){results.push({status:"request_failed",error:e.message});}}
+        await loadDjiProducts();
+        downloadSelection.clear();
+        const ok=results.filter(r=>r.status==="completed"||r.status==="completed"||r.results?.[0]?.status==="completed").length;
+        setStatus("重试结束："+ok+" 个商品已完整下载；其余商品仍留在待下载列表。",ok===results.length?"success":"info");
+      } finally {
+        progressPolling = false;
+        downloadProgress = null;
+        renderDownloadProgress();
+      }
     });
   }
   async function bulkSetPublication(isPublished){
