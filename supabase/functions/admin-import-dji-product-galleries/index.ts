@@ -1444,7 +1444,7 @@ Deno.serve(async (req: Request) => {
       let matchedSource = false;
       for (let offset = 0; offset < sourceCandidates.length && !matchedSource; offset += 4) {
         const batch = sourceCandidates.slice(offset, offset + 4);
-        const fetched = await Promise.all(batch.map(async (candidate) => {
+        const fetched = await Promise.all(batch.map(async (candidate): Promise<{ candidate: string; attempt: Record<string, unknown>; html?: string; title?: string; matched: boolean }> => {
           try {
             const response = await fetch(candidate, {
               headers: {
@@ -1454,7 +1454,7 @@ Deno.serve(async (req: Request) => {
               redirect: "follow",
               signal: AbortSignal.timeout(6500),
             });
-            if (!response.ok) return { candidate, attempt: { url: candidate, final_url: response.url, status: response.status } as Record<string, unknown> };
+            if (!response.ok) return { candidate, attempt: { url: candidate, final_url: response.url, status: response.status }, matched: false };
             const candidateHtml = await response.text();
             const titleStart = candidateHtml.toLowerCase().indexOf("<title");
             const titleEnd = titleStart >= 0 ? candidateHtml.indexOf("</title>", titleStart) : -1;
@@ -1470,7 +1470,7 @@ Deno.serve(async (req: Request) => {
             };
             return { candidate, attempt, html: candidateHtml, title: candidateTitle, matched: sourceTitleMatchesProduct(product.name, candidateTitle, product.slug) };
           } catch (error) {
-            return { candidate, attempt: { url: candidate, status: "FETCH_ERROR", error: errorInfo(error) } as Record<string, unknown> };
+            return { candidate, attempt: { url: candidate, status: "FETCH_ERROR", error: errorInfo(error) }, matched: false };
           }
         }));
         for (const result of fetched) {
@@ -1501,6 +1501,7 @@ Deno.serve(async (req: Request) => {
       const sourceImages = extractDjiImageUrls(html);
       await supabase.from("dji_import_items").update({
         source_url: sourceUrl, source_title: sourceTitle, source_image_count: sourceImages.length,
+        error_detail: { source_discovery: sourceDiscovery, source_attempts: sourceAttempts },
       }).eq("id", String(item.id));
       if (!sourceImages.length) {
         const error = new Error("No DJI CDN product images were found in the official product page HTML.") as Error & { code?: string; details?: unknown };
