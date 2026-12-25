@@ -50,7 +50,7 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
       "https://store.dji.com/sg/product/dji-air-3s-nd-filters-set?set_region=SG&vid=173631",
     ],
     "dji-acc-air-3s-rc-n3-controller": [
-      "https://store.dji.com/product/dji-rc-n3-remote-controller",
+      "https://store.dji.com/uk/product/dji-rc-n3-remote-controller?set_region=GB",
     ],
     "dji-acc-air-3s-battery": [
       "https://app-store.dji.com/uk/product/dji-air-3s-intelligent-flight-battery",
