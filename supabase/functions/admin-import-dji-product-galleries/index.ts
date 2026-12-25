@@ -931,16 +931,21 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Provide product_ids containing one to twenty product UUIDs." }, 400);
   }
 
-  const { data: batch, error: batchInsertError } = await supabase.from("dji_import_batches").insert({
-    requested_by: authData.user.id,
-    status: "running",
-    total_products: productIds.length,
-    request_payload: { product_ids: productIds, action: "import" },
-  }).select("id").single();
-  if (batchInsertError || !batch) {
-    return json({ error: "Unable to create durable import batch record", detail: errorInfo(batchInsertError) }, 500);
+  let batchId: string;
+  if (workerJob) {
+    batchId = String(workerJob.batch_id);
+  } else {
+    const { data: batch, error: batchInsertError } = await supabase.from("dji_import_batches").insert({
+      requested_by: authData!.user.id,
+      status: "running",
+      total_products: productIds.length,
+      request_payload: { product_ids: productIds, action: "import" },
+    }).select("id").single();
+    if (batchInsertError || !batch) {
+      return json({ error: "Unable to create durable import batch record", detail: errorInfo(batchInsertError) }, 500);
+    }
+    batchId = batch.id;
   }
-  const batchId = batch.id;
 
   const { data: products, error: productError } = await supabase
     .from("products").select("id,name,slug,brand_id")
@@ -982,12 +987,30 @@ Deno.serve(async (req: Request) => {
     }
 
     const handle = String(product.slug || "").trim();
-    const sourceCandidates = productSourceCandidates({ name: product.name, slug: handle });
+    const sourceCandidates = regionalSourceCandidates(productSourceCandidates({ name: product.name, slug: handle }));
     let sourceUrl = sourceCandidates[0] || "";
-    const { data: item, error: itemInsertError } = await supabase.from("dji_import_items").insert({
-      batch_id: batchId, product_id: product.id, product_name: product.name,
-      product_slug: product.slug, source_url: sourceUrl, status: "running",
-    }).select("id").single();
+    let item: Record<string, unknown> | null = null;
+    let itemInsertError: unknown = null;
+    if (workerJob) {
+      const { data, error } = await supabase.from("dji_import_items").select("*")
+        .eq("id", String(workerJob.import_item_id)).eq("batch_id", batchId).maybeSingle();
+      item = data;
+      itemInsertError = error;
+      if (item) {
+        await supabase.from("dji_import_items").update({
+          status: "running", stage: "source_lookup", source_url: sourceUrl,
+          error_code: null, error_message: null, error_detail: {},
+          finished_at: null,
+        }).eq("id", String(item.id));
+      }
+    } else {
+      const { data, error } = await supabase.from("dji_import_items").insert({
+        batch_id: batchId, product_id: product.id, product_name: product.name,
+        product_slug: product.slug, source_url: sourceUrl, status: "running",
+      }).select("*").single();
+      item = data;
+      itemInsertError = error;
+    }
     if (itemInsertError || !item) {
       results.push({ product_id: product.id, product: product.name, status: "failed", stage: "audit_item_create", error: errorInfo(itemInsertError) });
       continue;
@@ -1000,22 +1023,21 @@ Deno.serve(async (req: Request) => {
       let sourceTitle = "";
       let matchedSource = false;
       for (const candidate of sourceCandidates) {
-        const response = await fetch(candidate, {
-          headers: {
-            "Accept": "text/html,application/xhtml+xml",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
-          },
-          redirect: "follow",
-        });
+        let response: Response;
+        try {
+          response = await fetch(candidate, {
+            headers: {
+              "Accept": "text/html,application/xhtml+xml",
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+            },
+            redirect: "follow",
+          });
+        } catch (error) {
+          sourceAttempts.push({ url: candidate, status: "FETCH_ERROR", title: asText(errorInfo(error).message) });
+          continue;
+        }
         if (!response.ok) {
-          sourceAttempts.push({ url: candidate, status: response.status });
-          if (![403, 404, 410].includes(response.status)) {
-            const error = new Error("DJI official product page returned HTTP " + response.status) as Error & { status?: number; code?: string; details?: unknown };
-            error.status = response.status;
-            error.code = "DJI_SOURCE_HTTP_ERROR";
-            error.details = { source_attempts: sourceAttempts };
-            throw error;
-          }
+          sourceAttempts.push({ url: candidate, final_url: response.url, status: response.status });
           continue;
         }
         const candidateHtml = await response.text();
@@ -1064,11 +1086,35 @@ Deno.serve(async (req: Request) => {
         source_url: sourceUrl, source_title: sourceTitle, source_image_count: sourceImages.length,
       }).eq("id", item.id);
 
+      const { data: priorImageLogs, error: priorLogsError } = await supabase
+        .from("dji_import_image_logs").select("image_index,attempt_no,status")
+        .eq("import_item_id", item.id).order("attempt_no", { ascending: false });
+      if (priorLogsError) throw priorLogsError;
+      const latestLogByImage = new Map<number, Record<string, unknown>>();
+      for (const log of priorImageLogs || []) {
+        const imageIndex = Number(log.image_index);
+        if (!latestLogByImage.has(imageIndex)) latestLogByImage.set(imageIndex, log);
+      }
+
       const imageResults = [];
       for (const [index, sourceImage] of sourceImages.entries()) {
-        imageResults.push(await processImage(item.id, {
-          id: product.id, name: product.name, slug: product.slug,
-        }, index + 1, sourceImage, 1, sourceUrl));
+        const imageIndex = index + 1;
+        const previous = latestLogByImage.get(imageIndex);
+        if (previous?.status === "uploaded") {
+          imageResults.push({ image: imageIndex, status: "uploaded", skipped: true });
+        } else {
+          let attemptNo = Number(previous?.attempt_no || 0) + 1;
+          let imageResult = await processImage(item.id, {
+            id: product.id, name: product.name, slug: product.slug,
+          }, imageIndex, sourceImage, attemptNo, sourceUrl);
+          if (imageResult.status === "failed" && attemptNo < 2) {
+            attemptNo += 1;
+            imageResult = await processImage(item.id, {
+              id: product.id, name: product.name, slug: product.slug,
+            }, imageIndex, sourceImage, attemptNo, sourceUrl);
+          }
+          imageResults.push(imageResult);
+        }
         const uploadedSoFar = imageResults.filter((image) => image.status === "uploaded").length;
         const failedSoFar = imageResults.length - uploadedSoFar;
         await supabase.from("dji_import_items").update({
@@ -1111,6 +1157,46 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (workerJob) {
+    const jobId = String(workerJob.id);
+    const importItemId = String(workerJob.import_item_id);
+    const { data: finalItem, error: finalItemError } = await supabase
+      .from("dji_import_items").select("status,error_code,error_message,error_detail")
+      .eq("id", importItemId).maybeSingle();
+    if (finalItemError || !finalItem) {
+      return json({ error: "Worker could not verify the finished product record", detail: errorInfo(finalItemError) }, 500);
+    }
+    if (finalItem.status === "completed") {
+      await supabase.from("dji_gallery_repair_jobs").update({
+        status: "completed", locked_at: null, finished_at: new Date().toISOString(), last_error: {},
+      }).eq("id", jobId);
+    } else if (Number(workerJob.attempts || 0) < Number(workerJob.max_attempts || 4)) {
+      const delayMinutes = Math.min(15, Math.pow(2, Number(workerJob.attempts || 1)));
+      await supabase.from("dji_import_items").update({
+        status: "running", stage: "queued", finished_at: null,
+      }).eq("id", importItemId);
+      await supabase.from("dji_gallery_repair_jobs").update({
+        status: "queued",
+        available_at: new Date(Date.now() + delayMinutes * 60 * 1000).toISOString(),
+        locked_at: null,
+        last_error: {
+          code: finalItem.error_code || "AUTO_REPAIR_ATTEMPT_FAILED",
+          message: finalItem.error_message || "The product will be retried automatically.",
+          detail: finalItem.error_detail || {},
+        },
+      }).eq("id", jobId);
+    } else {
+      await supabase.from("dji_gallery_repair_jobs").update({
+        status: "failed", locked_at: null, finished_at: new Date().toISOString(),
+        last_error: {
+          code: finalItem.error_code || "AUTO_REPAIR_MAX_ATTEMPTS",
+          message: finalItem.error_message || "Automatic repair reached its retry limit.",
+          detail: finalItem.error_detail || {},
+        },
+      }).eq("id", jobId);
+    }
+  }
+
   let summary;
   try {
     summary = await updateBatchSummary(batchId);
@@ -1120,6 +1206,19 @@ Deno.serve(async (req: Request) => {
       error: "Import finished but batch summary update failed",
       detail: errorInfo(error),
     }, 500);
+  }
+
+  if (workerJob) {
+    const { data: jobState } = await supabase.from("dji_gallery_repair_jobs")
+      .select("status,attempts").eq("id", String(workerJob.id)).maybeSingle();
+    return json({
+      ok: true, worker: true, batch_id: batchId,
+      product_id: String(workerJob.product_id),
+      job_status: jobState?.status || "unknown",
+      attempts: jobState?.attempts || workerJob.attempts,
+      summary,
+      results,
+    });
   }
 
   return json({
