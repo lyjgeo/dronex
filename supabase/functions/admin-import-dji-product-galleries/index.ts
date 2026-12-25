@@ -292,6 +292,14 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "auto_repair_start") {
+    const { error: queueCheckError } = await supabase
+      .from("dji_gallery_repair_jobs").select("id").limit(1);
+    if (queueCheckError) {
+      return json({
+        error: "Automatic repair is not initialized yet. Execute migration 005 before starting background repair.",
+        detail: errorInfo(queueCheckError),
+      }, 503);
+    }
     const { data: activeBatches, error: activeError } = await supabase
       .from("dji_import_batches").select("*").eq("status", "running")
       .order("created_at", { ascending: false }).limit(50);
@@ -801,9 +809,10 @@ Deno.serve(async (req: Request) => {
     const runningItems = (items || []).filter((item) => item.status === "running").length;
     const { data: jobs, error: jobsError } = await supabase
       .from("dji_gallery_repair_jobs").select("status").eq("batch_id", batchId);
-    if (jobsError) throw jobsError;
-    const queuedJobs = (jobs || []).filter((job) => job.status === "queued" || job.status === "running").length;
-    const total = Math.max((items || []).length, (jobs || []).length);
+    if (jobsError && !["42P01", "PGRST205"].includes(String((jobsError as { code?: string }).code || ""))) throw jobsError;
+    const jobRows = jobs || [];
+    const queuedJobs = jobRows.filter((job) => job.status === "queued" || job.status === "running").length;
+    const total = Math.max((items || []).length, jobRows.length);
     const status = runningItems > 0 || queuedJobs > 0 ? "running" : failed > 0 ? "failed" : "completed";
     const summary = { total_products: total, completed, partial, failed, running: Math.max(runningItems, queuedJobs) };
     const { error: updateError } = await supabase.from("dji_import_batches").update({
