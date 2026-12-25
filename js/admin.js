@@ -279,10 +279,12 @@
     $("download-progress-bar").max = downloadProgress.ids.length || 1;
     $("download-progress-bar").value = downloadProgress.finished ? (downloadProgress.ids.length || 1) : progressUnits;
     $("download-progress-current").textContent = downloadProgress.finished
-      ? "本批处理已结束。成功商品已移入“已下载商品”，失败商品仍保留在待下载列表。"
+      ? (failed > 0
+          ? "本次处理已结束，但有 " + failed + " 个商品下载失败；失败商品仍保留在待下载列表。只有全部图片成功的商品才会移入“已下载商品”。"
+          : "本次处理已结束，全部成功商品已移入“已下载商品”。")
       : current
         ? "当前商品：" + current.name + (currentImageTotal > 0
-            ? " · 图片 " + currentImageDone + " / " + currentImageTotal + " 张"
+            ? " · 已处理 " + (currentImageDone) + " / " + currentImageTotal + " 张（成功 " + Number(current.uploaded_count || 0) + "，失败 " + Number(current.failed_count || 0) + "）"
             : " · 正在读取 DJI 官方商品页面")
         : waiting ? "正在准备下一个商品…" : "正在确认最终结果…";
     const details = products.map(p => {
