@@ -161,6 +161,7 @@
   let progressPolling = false;
   let autoRepairBatchId = null;
   let autoRepairPolling = false;
+  let autoRepairWatching = false;
   const pageSize = 20;
   let downloadPage = 1;
   let readyPage = 1;
@@ -230,8 +231,12 @@
             autoRepairPolling = true;
             renderAll();
             pollAutoRepair();
+          } else {
+            watchAutoRepair();
           }
-        } catch (_) { /* Existing product data remains usable if repair status is unavailable. */ }
+        } catch (_) {
+          watchAutoRepair();
+        }
       }
     } catch (error) {
       $("download-list").textContent = error.message || "无法读取 DJI 商品列表。";
@@ -427,7 +432,7 @@
     $("retry-selected").disabled=busy||!retryable;
     const failedCount=djiProducts.filter(p=>p.download_status==="failed").length;
     $("auto-repair-all").disabled=busy||autoRepairPolling||failedCount===0;
-    $("auto-repair-all").textContent=autoRepairPolling?"后台自动修复进行中…":failedCount?"自动修复全部失败商品（"+failedCount+"）":"自动修复全部失败商品";
+    $("auto-repair-all").textContent=autoRepairPolling?"后台自动修复进行中…":failedCount?"立即重试全部失败商品（"+failedCount+"）":"暂无失败商品";
     $("ready-selection-count").textContent="已选择 "+readySelection.size+" 个商品";
     $("bulk-publish").disabled=busy;
     $("bulk-publish").textContent=readySelection.size ? "批量发布到首页（"+readySelection.size+"）" : "批量发布到首页（先选择商品）";
@@ -470,7 +475,7 @@
     const failedCount=djiProducts.filter(p=>p.download_status==="failed").length;
     if(!failedCount){setStatus("当前没有需要自动修复的失败商品。","info");return;}
     await runBusy("正在提交后台自动修复任务…",async()=>{
-      const result=await callGalleryImporter({action:"auto_repair_start"});
+      const result=await callGalleryImporter({action:"auto_repair_start",force:true});
       if(!Number(result.total_products||0)){
         setStatus(result.message||"当前没有需要自动修复的失败商品。","info");
         return;
@@ -487,6 +492,33 @@
       setStatus("已将 "+Number(result.total_products||0)+" 个失败商品交给后台自动修复。页面关闭后，后台仍会继续探测官方地区来源、下载图片并自动重试。","success");
       pollAutoRepair();
     });
+  }
+
+  function watchAutoRepair(){
+    if(autoRepairWatching||autoRepairPolling)return;
+    autoRepairWatching=true;
+    const check=async()=>{
+      if(autoRepairPolling){autoRepairWatching=false;return;}
+      try{
+        const active=await callGalleryImporter({action:"auto_repair_status"});
+        if(active.active&&active.batch_id){
+          autoRepairBatchId=active.batch_id;
+          downloadProgress={
+            ids:active.product_ids||[],
+            label:"后台自动修复进度",
+            finished:false,
+            serverStats:active.counts||null,
+          };
+          autoRepairPolling=true;
+          autoRepairWatching=false;
+          renderAll();
+          pollAutoRepair();
+          return;
+        }
+      }catch(_){/* The scheduled backend worker continues even if the status endpoint is briefly unavailable. */}
+      window.setTimeout(check,15000);
+    };
+    check();
   }
 
   async function pollAutoRepair(){
@@ -510,6 +542,7 @@
           failed?"error":"success"
         );
         updateSelectionCounts();
+        watchAutoRepair();
         return;
       }
     }catch(error){
