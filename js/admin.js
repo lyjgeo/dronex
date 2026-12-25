@@ -314,6 +314,23 @@
     n.setAttribute("aria-label",value+"，点击筛选商品");n.title="点击查看对应商品";n.style.cursor="pointer";n.addEventListener("click",onClick);$(id).appendChild(n);
   }
 
+  function formatDownloadFinishedAt(value) {
+    if (!value) return "暂无完成时间";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "完成时间未知";
+    const formatted = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).format(date).replace(/\\//g, "-");
+    return formatted + "（北京时间）";
+  }
+
   function makeRow(product, mode) {
     const row=document.createElement("div");row.className="product-row";
     const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=product.id;
@@ -328,6 +345,11 @@
     const main=document.createElement("div");main.className="product-main";
     const name=document.createElement("div");name.className="product-name";name.textContent=product.name;
     const meta=document.createElement("div");meta.className="product-meta";meta.textContent=product.slug+" · "+product.image_count+" 张已存储图片";
+    if(mode==="ready"){
+      const completed=document.createElement("div");completed.className="product-meta";
+      completed.textContent="最近完成："+formatDownloadFinishedAt(product.latest_import_finished_at)+" · 本次下载成功 "+Number(product.uploaded_count||0)+"/"+Number(product.source_image_count||0)+" 张";
+      main.appendChild(completed);
+    }
     const pill=document.createElement("span");pill.className="status-pill "+product.download_status;
     pill.textContent=({not_downloaded:"尚未下载",downloading:"下载处理中",partial:"下载失败",failed:"下载失败",downloaded:"已完整下载"})[product.download_status]||"状态未知";
     main.append(name,meta,pill);
