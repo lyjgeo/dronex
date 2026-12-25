@@ -241,7 +241,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: images, error: imageError }, { data: items, error: itemError }] = await Promise.all([
       supabase.from("product_images").select("product_id,storage_path").in("product_id", ids),
       supabase.from("dji_import_items")
-        .select("id,batch_id,product_id,status,stage,source_image_count,uploaded_count,failed_count,error_code,error_message,created_at")
+        .select("id,batch_id,product_id,status,stage,source_image_count,uploaded_count,failed_count,error_code,error_message,created_at,finished_at")
         .in("product_id", ids).order("created_at", { ascending: false }),
     ]);
     if (imageError) return json({ error: "Unable to load downloaded product images", detail: errorInfo(imageError) }, 500);
@@ -270,6 +270,7 @@ Deno.serve(async (req: Request) => {
         latest_import_status: latestStatus || null,
         latest_batch_id: latest?.batch_id || null,
         latest_import_item_id: latest?.id || null,
+        latest_import_finished_at: latest?.finished_at || null,
         source_image_count: Number(latest?.source_image_count || 0),
         uploaded_count: Number(latest?.uploaded_count || 0),
         failed_count: Number(latest?.failed_count || 0),
