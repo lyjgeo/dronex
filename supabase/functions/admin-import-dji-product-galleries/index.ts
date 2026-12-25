@@ -71,7 +71,7 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
       "https://app-store.dji.com/product/dji-avata-2-nd-filters-set-8-32",
     ],
     "dji-avata-2-spare-propellers-pair": [
-      "https://store.dji.com/product/dji-avata-2-propellers?vid=164931",
+      "https://store.dji.com/uk/product/dji-avata-2-propellers?vid=164931&set_region=GB",
     ],
     "dji-acc-avata-2-charging-hub": [
       "https://store.dji.com/product/dji-avata-2-two-way-charging-hub?vid=164931",
