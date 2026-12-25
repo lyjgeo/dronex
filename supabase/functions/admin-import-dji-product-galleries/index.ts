@@ -1092,15 +1092,15 @@ Deno.serve(async (req: Request) => {
         throw error;
       }
       const sourceImages = extractDjiImageUrls(html);
-      if (!sourceImages.length) {
-        const error = new Error("No DJI CDN product images were found in the official product page HTML.") as Error & { code?: string };
-        error.code = "DJI_SOURCE_IMAGES_NOT_FOUND";
-        throw error;
-      }
-
       await supabase.from("dji_import_items").update({
         source_url: sourceUrl, source_title: sourceTitle, source_image_count: sourceImages.length,
       }).eq("id", String(item.id));
+      if (!sourceImages.length) {
+        const error = new Error("No DJI CDN product images were found in the official product page HTML.") as Error & { code?: string; details?: unknown };
+        error.code = "DJI_SOURCE_IMAGES_NOT_FOUND";
+        error.details = { matched_source_url: sourceUrl, source_title: sourceTitle, source_attempts: sourceAttempts };
+        throw error;
+      }
 
       const { data: priorImageLogs, error: priorLogsError } = await supabase
         .from("dji_import_image_logs").select("image_index,attempt_no,status")
