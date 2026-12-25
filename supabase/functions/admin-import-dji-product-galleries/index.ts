@@ -324,7 +324,7 @@ async function findIndexedOfficialUrls(supabase: any, product: { name: string; s
   const nameTokens = sourceIdentityTokens(product.name);
   const allTokens = [...new Set([...nameTokens, ...parts.filter((token) => token !== "acc")])];
   const modelTokensForRanking = allTokens.filter((token) =>
-    /\\d/.test(token) || ["csm", "rtk", "psdk", "ag"].includes(token)
+    /\d/.test(token) || ["csm", "rtk", "psdk", "ag"].includes(token)
   );
   const byCanonicalPath = new Map<string, { url: string; score: number; regionRank: number }>();
   for (const url of new Set(found)) {
@@ -334,17 +334,17 @@ async function findIndexedOfficialUrls(supabase: any, product: { name: string; s
       const pathTokens = new Set(path.match(/[a-z0-9]+/g) || []);
       const modelMatches = modelTokensForRanking.filter((token) => pathTokens.has(token)).length;
       const nameMatches = nameTokens.filter((token) => pathTokens.has(token)).length;
-      const isProductPath = /\\/product\\//.test(path);
+      const isProductPath = /\/product\//.test(path);
       const score = modelMatches * 100 + nameMatches * 10 + (isProductPath ? 25 : 0);
-      const localePath = path.replace(/^\\/[a-z]{2}(?:-[a-z]{2})?(?=\\/)/, "");
-      const regionRank = /^\\/uk\\//.test(path) ? 12
-        : /^\\/sg\\//.test(path) ? 11
-        : /^\\/ca\\//.test(path) ? 10
-        : /^\\/nl\\//.test(path) ? 9
-        : /^\\/de\\//.test(path) ? 8
-        : /^\\/au\\//.test(path) ? 7
-        : /^\\/hk-en\\//.test(path) ? 6
-        : /^\\/hk\\//.test(path) ? 5
+      const localePath = path.replace(/^\/[a-z]{2}(?:-[a-z]{2})?(?=\/)/, "");
+      const regionRank = /^\/uk\//.test(path) ? 12
+        : /^\/sg\//.test(path) ? 11
+        : /^\/ca\//.test(path) ? 10
+        : /^\/nl\//.test(path) ? 9
+        : /^\/de\//.test(path) ? 8
+        : /^\/au\//.test(path) ? 7
+        : /^\/hk-en\//.test(path) ? 6
+        : /^\/hk\//.test(path) ? 5
         : 4;
       const previous = byCanonicalPath.get(localePath);
       if (!previous || score > previous.score || (score === previous.score && regionRank > previous.regionRank)) {
