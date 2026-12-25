@@ -953,19 +953,27 @@ Deno.serve(async (req: Request) => {
 
   if (productError) {
     const info = errorInfo(productError);
-    for (const productId of productIds) {
-      await supabase.from("dji_import_items").insert({
-        batch_id: batchId, product_id: productId, status: "failed",
-        stage: "product_lookup", error_code: errorCode(info),
+    if (workerJob) {
+      await supabase.from("dji_import_items").update({
+        status: "failed", stage: "product_lookup", error_code: errorCode(info),
         error_message: asText(info.message), error_detail: info,
         finished_at: new Date().toISOString(),
-      });
+      }).eq("id", String(workerJob.import_item_id));
+    } else {
+      for (const productId of productIds) {
+        await supabase.from("dji_import_items").insert({
+          batch_id: batchId, product_id: productId, status: "failed",
+          stage: "product_lookup", error_code: errorCode(info),
+          error_message: asText(info.message), error_detail: info,
+          finished_at: new Date().toISOString(),
+        });
+      }
+      await supabase.from("dji_import_batches").update({
+        status: "failed", failed_products: productIds.length,
+        summary: { total_products: productIds.length, completed: 0, partial: 0, failed: productIds.length },
+        finished_at: new Date().toISOString(),
+      }).eq("id", batchId);
     }
-    await supabase.from("dji_import_batches").update({
-      status: "failed", failed_products: productIds.length,
-      summary: { total_products: productIds.length, completed: 0, partial: 0, failed: productIds.length },
-      finished_at: new Date().toISOString(),
-    }).eq("id", batchId);
     return json({ batch_id: batchId, error: "Unable to load DJI products", detail: info }, 500);
   }
 
@@ -976,13 +984,21 @@ Deno.serve(async (req: Request) => {
     const product = byId.get(productId);
     if (!product) {
       const info = { code: "DJI_PRODUCT_NOT_FOUND", message: "Product not found or not a DJI product." };
-      const { data: item } = await supabase.from("dji_import_items").insert({
-        batch_id: batchId, product_id: productId, status: "failed",
-        stage: "product_lookup", error_code: errorCode(info),
-        error_message: asText(info.message), error_detail: info,
-        finished_at: new Date().toISOString(),
-      }).select("id").single();
-      results.push({ product_id: productId, status: "failed", stage: "product_lookup", error: info, audit_item_id: item?.id || null });
+      if (workerJob) {
+        await supabase.from("dji_import_items").update({
+          status: "failed", stage: "product_lookup", error_code: errorCode(info),
+          error_message: asText(info.message), error_detail: info,
+          finished_at: new Date().toISOString(),
+        }).eq("id", String(workerJob.import_item_id));
+      } else {
+        const { data: item } = await supabase.from("dji_import_items").insert({
+          batch_id: batchId, product_id: productId, status: "failed",
+          stage: "product_lookup", error_code: errorCode(info),
+          error_message: asText(info.message), error_detail: info,
+          finished_at: new Date().toISOString(),
+        }).select("id").single();
+        results.push({ product_id: productId, status: "failed", stage: "product_lookup", error: info, audit_item_id: item?.id || null });
+      }
       continue;
     }
 
@@ -1084,7 +1100,7 @@ Deno.serve(async (req: Request) => {
 
       await supabase.from("dji_import_items").update({
         source_url: sourceUrl, source_title: sourceTitle, source_image_count: sourceImages.length,
-      }).eq("id", item.id);
+      }).eq("id", String(item.id));
 
       const { data: priorImageLogs, error: priorLogsError } = await supabase
         .from("dji_import_image_logs").select("image_index,attempt_no,status")
@@ -1104,12 +1120,12 @@ Deno.serve(async (req: Request) => {
           imageResults.push({ image: imageIndex, status: "uploaded", skipped: true });
         } else {
           let attemptNo = Number(previous?.attempt_no || 0) + 1;
-          let imageResult = await processImage(item.id, {
+          let imageResult = await processImage(String(item.id), {
             id: product.id, name: product.name, slug: product.slug,
           }, imageIndex, sourceImage, attemptNo, sourceUrl);
           if (imageResult.status === "failed" && attemptNo < 2) {
             attemptNo += 1;
-            imageResult = await processImage(item.id, {
+            imageResult = await processImage(String(item.id), {
               id: product.id, name: product.name, slug: product.slug,
             }, imageIndex, sourceImage, attemptNo, sourceUrl);
           }
@@ -1120,7 +1136,7 @@ Deno.serve(async (req: Request) => {
         await supabase.from("dji_import_items").update({
           status: "running", stage: "image_processing",
           uploaded_count: uploadedSoFar, failed_count: failedSoFar,
-        }).eq("id", item.id);
+        }).eq("id", String(item.id));
       }
 
       const uploaded = imageResults.filter((image) => image.status === "uploaded").length;
@@ -1134,13 +1150,13 @@ Deno.serve(async (req: Request) => {
         error_message: failed ? failed + " image(s) failed. See per-image attempt logs." : null,
         error_detail: failed ? { failed_images: imageResults.filter((image) => image.status === "failed") } : {},
         finished_at: new Date().toISOString(),
-      }).eq("id", item.id);
+      }).eq("id", String(item.id));
 
       results.push({
         product_id: product.id, product: product.name, slug: product.slug,
         source_title: sourceTitle, source_url: sourceUrl,
         source_image_count: sourceImages.length, uploaded, failed, status,
-        import_item_id: item.id, images: imageResults,
+        import_item_id: String(item.id), images: imageResults,
       });
     } catch (error) {
       const info = errorInfo(error);
@@ -1148,11 +1164,11 @@ Deno.serve(async (req: Request) => {
         status: "failed", stage: "source_lookup",
         error_code: errorCode(info), error_message: asText(info.message),
         error_detail: { ...info, source_candidates: sourceCandidates }, finished_at: new Date().toISOString(),
-      }).eq("id", item.id);
+      }).eq("id", String(item.id));
       results.push({
         product_id: product.id, product: product.name, slug: product.slug,
         source_url: sourceUrl, status: "failed", stage: "source_lookup",
-        import_item_id: item.id, error: info,
+        import_item_id: String(item.id), error: info,
       });
     }
   }
