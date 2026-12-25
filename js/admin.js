@@ -159,6 +159,8 @@
   let busy = false;
   let downloadProgress = null;
   let progressPolling = false;
+  let autoRepairBatchId = null;
+  let autoRepairPolling = false;
   const pageSize = 20;
   let downloadPage = 1;
   let readyPage = 1;
@@ -214,6 +216,23 @@
       readyPage = 1;
       renderAll();
       setStatus("已读取 " + djiProducts.length + " 个 DJI 商品。", "success");
+      if (!autoRepairPolling) {
+        try {
+          const active = await callGalleryImporter({ action: "auto_repair_status" });
+          if (active.active && active.batch_id) {
+            autoRepairBatchId = active.batch_id;
+            downloadProgress = {
+              ids: active.product_ids || [],
+              label: "后台自动修复进度",
+              finished: false,
+              serverStats: active.counts || null,
+            };
+            autoRepairPolling = true;
+            renderAll();
+            pollAutoRepair();
+          }
+        } catch (_) { /* Existing product data remains usable if repair status is unavailable. */ }
+      }
     } catch (error) {
       $("download-list").textContent = error.message || "无法读取 DJI 商品列表。";
       setStatus(error.message || "无法读取 DJI 商品列表。", "error");
@@ -269,18 +288,28 @@
     }
     panel.hidden = false;
     const products = downloadProgress.ids.map(id => djiProducts.find(p => p.id === id)).filter(Boolean);
-    const done = products.filter(p => p.latest_import_status === "completed" || p.download_status === "downloaded" || p.latest_import_status === "partial" || p.latest_import_status === "failed").length;
-    const running = products.filter(p => p.latest_import_status === "running" || p.download_status === "downloading").length;
-    const waiting = Math.max(0, downloadProgress.ids.length - done - running);
-    const current = products.find(p => p.latest_import_status === "running" || p.download_status === "downloading");
+    const serverStats = downloadProgress.serverStats;
+    const done = serverStats
+      ? Number(serverStats.completed || 0) + Number(serverStats.failed || 0)
+      : products.filter(p => p.latest_import_status === "completed" || p.download_status === "downloaded" || p.latest_import_status === "partial" || p.latest_import_status === "failed").length;
+    const running = serverStats
+      ? Number(serverStats.running || 0)
+      : products.filter(p => p.latest_import_status === "running" && p.download_status !== "queued" || p.download_status === "downloading").length;
+    const waiting = serverStats
+      ? Number(serverStats.queued || 0)
+      : Math.max(0, downloadProgress.ids.length - done - running);
+    const current = products.find(p => p.latest_import_status === "running" && p.download_status === "downloading");
     const currentImageTotal = Number(current?.source_image_count || 0);
     const currentImageDone = Number(current?.uploaded_count || 0) + Number(current?.failed_count || 0);
     const currentFraction = current ? (currentImageTotal > 0 ? Math.min(0.99, currentImageDone / currentImageTotal) : 0.03) : 0;
-    const progressUnits = Math.min(downloadProgress.ids.length, done + currentFraction);
-    const percent = downloadProgress.ids.length ? Math.floor(progressUnits / downloadProgress.ids.length * 100) : 100;
-    const failed = products.filter(p => p.latest_import_status === "failed" || p.latest_import_status === "partial").length;
-    $("download-progress-title").textContent = downloadProgress.label + " · " + percent + "% · 商品 " + done + " / " + downloadProgress.ids.length + " 个已处理";
-    $("download-progress-meta").textContent = "已成功 " + products.filter(p => p.latest_import_status === "completed" || p.download_status === "downloaded").length + " 个 · 失败 " + failed + " 个 · 等待 " + waiting + " 个";
+    const total = serverStats ? Number(serverStats.total || downloadProgress.ids.length) : downloadProgress.ids.length;
+    const progressUnits = Math.min(total, done + currentFraction);
+    const percent = total ? Math.floor(progressUnits / total * 100) : 100;
+    const failed = serverStats
+      ? Number(serverStats.failed || 0)
+      : products.filter(p => p.latest_import_status === "failed" || p.latest_import_status === "partial").length;
+    $("download-progress-title").textContent = downloadProgress.label + " · " + percent + "% · 商品 " + done + " / " + total + " 个已处理";
+    $("download-progress-meta").textContent = "已成功 " + (serverStats ? Number(serverStats.completed || 0) : products.filter(p => p.latest_import_status === "completed" || p.download_status === "downloaded").length) + " 个 · 失败 " + failed + " 个 · 后台排队 " + waiting + " 个";
     $("download-progress-percent").textContent = percent + "%";
     $("download-progress-bar").max = downloadProgress.ids.length || 1;
     $("download-progress-bar").value = downloadProgress.finished ? (downloadProgress.ids.length || 1) : progressUnits;
@@ -292,9 +321,10 @@
         ? "当前商品：" + current.name + (currentImageTotal > 0
             ? " · 已处理 " + (currentImageDone) + " / " + currentImageTotal + " 张（成功 " + Number(current.uploaded_count || 0) + "，失败 " + Number(current.failed_count || 0) + "）"
             : " · 正在读取 DJI 官方商品页面")
-        : waiting ? "正在准备下一个商品…" : "正在确认最终结果…";
+        : waiting ? (autoRepairPolling ? "后台任务已排队；关闭页面后仍会继续自动处理。" : "正在准备下一个商品…") : "正在确认最终结果…";
     const details = products.map(p => {
-      const state = p.latest_import_status === "running" || p.download_status === "downloading" ? "下载中"
+      const state = p.download_status === "queued" ? "后台排队中"
+        : p.latest_import_status === "running" || p.download_status === "downloading" ? "下载中"
         : p.latest_import_status === "completed" || p.download_status === "downloaded" ? "已完成"
         : p.latest_import_status === "partial" || p.latest_import_status === "failed" ? "下载失败"
         : "等待中";
@@ -393,7 +423,9 @@
     $("download-selected").disabled=busy||downloadSelection.size===0;
     const retryable=[...downloadSelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&p.download_status==="failed";});
     $("retry-selected").disabled=busy||!retryable;
-    $("probe-selected").disabled=busy||downloadSelection.size===0;
+    const failedCount=djiProducts.filter(p=>p.download_status==="failed").length;
+    $("auto-repair-all").disabled=busy||autoRepairPolling||failedCount===0;
+    $("auto-repair-all").textContent=autoRepairPolling?"后台自动修复进行中…":failedCount?"自动修复全部失败商品（"+failedCount+"）":"自动修复全部失败商品";
     $("ready-selection-count").textContent="已选择 "+readySelection.size+" 个商品";
     $("bulk-publish").disabled=busy;
     $("bulk-publish").textContent=readySelection.size ? "批量发布到首页（"+readySelection.size+"）" : "批量发布到首页（先选择商品）";
@@ -431,34 +463,57 @@
       }
     });
   }
-  async function probeSelected(){
-    const ids=[...downloadSelection].slice(0,20);
-    if(!ids.length){setStatus("请先选择 1 至 20 个商品，再执行官方来源探测。","info");return;}
-    await runBusy("正在批量探测 "+ids.length+" 个商品的 DJI 官方来源页面；本操作不会下载或修改图片…",async()=>{
-      const result=await callGalleryImporter({action:"probe_sources",product_ids:ids});
-      const lines=[
-        "官方来源探测完成",
-        "商品："+Number(result.total_products||0)+" 个",
-        "找到匹配页面："+Number(result.matched||0)+" 个",
-        "未找到匹配页面："+Number(result.unmatched||0)+" 个",
-        "",
-        "逐商品结果："
-      ];
-      for(const item of result.results||[]){
-        lines.push("");
-        lines.push((item.status==="matched"?"[找到] ":"[未找到] ")+item.product_name+"（"+item.product_slug+"）");
-        if(item.recommended_source_url)lines.push("建议来源："+item.recommended_source_url);
-        if(item.source_title)lines.push("页面标题："+item.source_title);
-        if(item.failure_reason)lines.push("原因："+item.failure_reason);
-        for(const attempt of item.attempts||[]){
-          lines.push("尝试："+attempt.url+" | HTTP "+attempt.status+" | 最终地址："+(attempt.final_url||"无")+" | 标题："+(attempt.title||"无"));
-        }
+  async function autoRepairAll(){
+    if(busy||autoRepairPolling)return;
+    const failedCount=djiProducts.filter(p=>p.download_status==="failed").length;
+    if(!failedCount){setStatus("当前没有需要自动修复的失败商品。","info");return;}
+    await runBusy("正在提交后台自动修复任务…",async()=>{
+      const result=await callGalleryImporter({action:"auto_repair_start"});
+      if(!Number(result.total_products||0)){
+        setStatus(result.message||"当前没有需要自动修复的失败商品。","info");
+        return;
       }
-      const output=$("source-probe-results");
-      output.textContent=lines.join("\n");
-      output.hidden=false;
-      setStatus("来源探测结束："+Number(result.matched||0)+" 个找到匹配页面，"+Number(result.unmatched||0)+" 个仍需处理。没有下载图片，也没有修改商品数据。",Number(result.unmatched||0)?"info":"success");
+      autoRepairBatchId=result.batch_id;
+      downloadProgress={
+        ids:result.product_ids||[],
+        label:"后台自动修复进度",
+        finished:false,
+        serverStats:{total:Number(result.total_products||0),queued:Number(result.total_products||0),running:0,completed:0,failed:0}
+      };
+      autoRepairPolling=true;
+      renderAll();
+      setStatus("已将 "+Number(result.total_products||0)+" 个失败商品交给后台自动修复。页面关闭后，后台仍会继续探测官方地区来源、下载图片并自动重试。","success");
+      pollAutoRepair();
     });
+  }
+
+  async function pollAutoRepair(){
+    if(!autoRepairPolling||!autoRepairBatchId)return;
+    try{
+      const [status,data]=await Promise.all([
+        callGalleryImporter({action:"auto_repair_status",batch_id:autoRepairBatchId}),
+        callGalleryImporter({action:"list_products"})
+      ]);
+      djiProducts=data.products||djiProducts;
+      if(downloadProgress)downloadProgress.serverStats=status.counts||null;
+      renderAll();
+      if(status.status!=="running"||!status.active){
+        autoRepairPolling=false;
+        if(downloadProgress)downloadProgress.finished=true;
+        renderAll();
+        const counts=status.counts||{};
+        const failed=Number(counts.failed||0);
+        setStatus(
+          "后台自动修复已结束：成功 "+Number(counts.completed||0)+" 个，仍失败 "+failed+" 个。失败商品保留在待下载列表，可在后续自动修复批次继续处理。",
+          failed?"error":"success"
+        );
+        updateSelectionCounts();
+        return;
+      }
+    }catch(error){
+      setStatus("后台自动修复仍在运行；本次进度刷新暂时失败，系统会继续重试读取。"+(error?.message?" "+error.message:""),"info");
+    }
+    window.setTimeout(pollAutoRepair,3000);
   }
 
   async function retryProduct(product){
@@ -524,7 +579,7 @@
     });
   }
 
-  $("probe-selected").addEventListener("click",probeSelected);
+  $("auto-repair-all").addEventListener("click",autoRepairAll);
 
   async function restoreSession(){
     if(!session?.access_token){showSignedOut();return;}
