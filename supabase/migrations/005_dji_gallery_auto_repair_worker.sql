@@ -30,7 +30,11 @@ alter table public.dji_gallery_repair_jobs enable row level security;
 revoke all on table public.dji_gallery_repair_jobs from anon, authenticated;
 grant all on table public.dji_gallery_repair_jobs to service_role;
 
-do $$
+create unique index if not exists dji_import_batches_one_active_auto_repair_idx
+  on public.dji_import_batches ((request_payload->>'action'))
+  where status = 'running' and request_payload->>'action' = 'auto_repair';
+
+do $
 begin
   if not exists (
     select 1 from vault.secrets where name = 'dji_gallery_worker_token'
@@ -44,6 +48,12 @@ begin
   end if;
 end
 $$;
+
+grant usage on schema cron to postgres;
+grant all privileges on all tables in schema cron to postgres;
+revoke all on schema net from public, anon, authenticated;
+revoke all on all tables in schema net from public, anon, authenticated;
+grant usage on schema net to postgres;
 
 create or replace function public.verify_dji_gallery_worker_token(p_token text)
 returns boolean
@@ -159,7 +169,7 @@ begin
           )
         ),
         body := '{"action":"auto_repair_worker"}'::jsonb,
-        timeout_milliseconds := 1000
+        timeout_milliseconds := 120000
       );
     $cron$
   );
