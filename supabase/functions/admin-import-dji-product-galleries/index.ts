@@ -583,8 +583,14 @@ Deno.serve(async (req: Request) => {
     for (const product of products || []) {
       const indexed = await findIndexedOfficialUrls(supabase, { name: product.name, slug: product.slug });
       const directory = await discoverOfficialDirectoryCandidates({ name: product.name, slug: product.slug });
-      const legacy = regionalSourceCandidates(productSourceCandidates({ name: product.name, slug: product.slug }));
-      const candidates = [...new Set([...indexed, ...directory.urls, ...legacy])].slice(0, 35);
+      const direct = productSourceCandidates({ name: product.name, slug: product.slug });
+      const regionalDirect = regionalSourceCandidates(direct);
+      const preferredDirect = direct.length === 1 ? direct : [];
+      const fallbackDirect = direct.length > 1 ? regionalDirect : [];
+      const regionalIndexed = indexed.slice(0, 8).flatMap((url) => regionalSourceCandidates([url]).slice(1));
+      const candidates = [...new Set([
+        ...preferredDirect, ...regionalIndexed, ...indexed, ...directory.urls, ...fallbackDirect, ...regionalDirect,
+      ])].slice(0, 35);
       const attempts = [];
       let matched = null;
       for (const candidate of candidates) {
@@ -1502,9 +1508,12 @@ Deno.serve(async (req: Request) => {
         discoverOfficialDirectoryCandidates({ name: product.name, slug: handle }),
       ]);
       const preferredDirect = directSourceCandidates.length === 1 ? directSourceCandidates : [];
-      const fallbackDirect = directSourceCandidates.length > 1 ? directSourceCandidates : [];
+      const fallbackDirect = directSourceCandidates.length > 1 ? regionalCandidates : [];
+      const regionalIndexedCandidates = indexedCandidates.slice(0, 8)
+        .flatMap((url) => regionalSourceCandidates([url]).slice(1));
       sourceCandidates = [...new Set([
         ...preferredDirect,
+        ...regionalIndexedCandidates,
         ...indexedCandidates,
         ...directoryDiscovery.urls,
         ...fallbackDirect,
