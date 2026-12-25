@@ -208,6 +208,22 @@
     $("tab-ready").classList.toggle("active", tab === "ready");
   }
 
+  async function loadSourceIndexStatus() {
+    const node = $("source-index-status");
+    if (!node) return;
+    try {
+      const data = await callGalleryImporter({ action: "source_discovery_status" });
+      const counts = data.sitemaps || {};
+      node.textContent = "DJI 官方来源索引：已收录 " + Number(data.indexed_urls || 0) +
+        " 个官方页面；站点地图已完成 " + Number(counts.completed || 0) +
+        " 份，排队 " + Number(counts.queued || 0) +
+        " 份，处理中 " + Number(counts.running || 0) +
+        " 份，失败 " + Number(counts.failed || 0) + " 份。";
+    } catch (error) {
+      node.textContent = "DJI 官方来源索引尚未初始化；请先执行数据库迁移 006。";
+    }
+  }
+
   async function loadDjiProducts() {
     $("download-list").textContent = "正在读取 DJI 商品列表…";
     try {
@@ -217,6 +233,7 @@
       readyPage = 1;
       renderAll();
       setStatus("已读取 " + djiProducts.length + " 个 DJI 商品。", "success");
+      loadSourceIndexStatus();
       if (!autoRepairPolling) {
         try {
           const active = await callGalleryImporter({ action: "auto_repair_status" });
@@ -498,6 +515,7 @@
     if(autoRepairWatching||autoRepairPolling)return;
     autoRepairWatching=true;
     const check=async()=>{
+      loadSourceIndexStatus();
       if(autoRepairPolling){autoRepairWatching=false;return;}
       try{
         const active=await callGalleryImporter({action:"auto_repair_status"});
