@@ -327,7 +327,7 @@
       minute: "2-digit",
       second: "2-digit",
       hourCycle: "h23"
-    }).format(date).replace(/\\//g, "-");
+    }).format(date).replace(/\//g, "-");
     return formatted + "（北京时间）";
   }
 
