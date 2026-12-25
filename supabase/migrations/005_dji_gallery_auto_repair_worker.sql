@@ -169,7 +169,7 @@ begin
           )
         ),
         body := '{"action":"auto_repair_worker"}'::jsonb,
-        timeout_milliseconds := 120000
+        timeout_milliseconds := 150000
       );
     $cron$
   );
