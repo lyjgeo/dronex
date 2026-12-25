@@ -178,6 +178,258 @@ function regionalSourceCandidates(candidates: string[]): string[] {
   return [...new Set(expanded)].slice(0, 14);
 }
 
+
+function isOfficialDjiHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "dji.com" || host.endsWith(".dji.com") || host === "djicdn.com" || host.endsWith(".djicdn.com") || host === "djiits.com" || host.endsWith(".djiits.com");
+}
+
+function decodeHtmlText(value: string): string {
+  return value
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'").replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)));
+}
+
+function parseOfficialAnchors(html: string, baseUrl: string): Array<{ url: string; text: string }> {
+  const output: Array<{ url: string; text: string }> = [];
+  const pattern = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(html)) !== null) {
+    const href = match[1].match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (!href) continue;
+    const label = decodeHtmlText(match[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+    try {
+      const url = new URL(href.replaceAll("\\/", "/").replaceAll("&amp;", "&"), baseUrl);
+      if (url.protocol !== "https:" || !isOfficialDjiHost(url.hostname)) continue;
+      url.hash = "";
+      output.push({ url: url.toString(), text: label });
+    } catch { /* Ignore malformed links. */ }
+  }
+  return output;
+}
+
+function sourceIdentityTokens(productName: string): string[] {
+  const stop = new Set(["dji", "the", "for", "with", "and", "series", "buy", "official", "store", "intelligent", "flight", "station", "set"]);
+  return (productName.toLowerCase().match(/[a-z0-9]+/g) || []).filter((token) => !stop.has(token));
+}
+
+function sourceTitleMatchesProduct(productName: string, sourceTitle: string, productSlug = ""): boolean {
+  const exactTitleAliases: Record<string, string[]> = {
+    "dji-al1-spotlight-matrice-4d": ["dji al1 spotlight"],
+    "dji-as1-speaker-matrice-4d": ["dji as1 speaker"],
+  };
+  const normalizedTitle = sourceTitle.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if ((exactTitleAliases[productSlug] || []).includes(normalizedTitle)) return true;
+
+  const tokens = sourceIdentityTokens(productName);
+  const titleTokens = new Set(sourceTitle.toLowerCase().match(/[a-z0-9]+/g) || []);
+  if (!tokens.length) return false;
+
+  // Numeric model identifiers and well-known DJI model abbreviations must all match.
+  const modelTokens = tokens.filter((token) => /\d/.test(token) || ["csm", "rtk", "psdk"].includes(token));
+  if (modelTokens.some((token) => !titleTokens.has(token))) return false;
+
+  const meaningful = tokens.filter((token) => token.length >= 3 || modelTokens.includes(token));
+  const matched = meaningful.filter((token) => titleTokens.has(token)).length;
+  const required = Math.max(2, Math.ceil(meaningful.length * 0.7));
+  return matched >= Math.min(required, meaningful.length);
+}
+
+function officialDirectorySeeds(product: { name: string; slug: string }): string[] {
+  const name = product.name.toLowerCase();
+  const seeds = [
+    "https://www.dji.com/products",
+    "https://www.dji.com/products/drones",
+  ];
+  if (/matrice|dock|zenmuse|d-rtk|rtk|flycart|manifold|csm|bs\d|db\d|c\d{4,}|ap100|enterprise/.test(name)) {
+    seeds.push("https://www.dji.com/products/enterprise", "https://enterprise.dji.com/");
+  }
+  if (/agras|ag\b|agriculture|t\d{2,3}\b/.test(name)) seeds.push("https://ag.dji.com/");
+  if (/ronin|inspire|cinema|professional/.test(name)) seeds.push("https://pro.dji.com/");
+  if (/air|avata|flip|lito|mini|mavic|propeller|filter|charger|battery|remote|controller|mic|osmo/.test(name)) {
+    seeds.push("https://store.dji.com/collections/all", "https://us.store.dji.com/collections/all");
+  }
+  return [...new Set(seeds)];
+}
+
+async function discoverOfficialDirectoryCandidates(product: { name: string; slug: string }): Promise<{ urls: string[]; attempts: Array<Record<string, unknown>> }> {
+  const seeds = [
+    ...officialDirectorySeeds(product),
+    "https://www.dji.com/search?keyword=" + encodeURIComponent(product.name),
+    "https://www.dji.com/search?q=" + encodeURIComponent(product.name),
+  ];
+  const attempts: Array<Record<string, unknown>> = [];
+  const links: Array<{ url: string; text: string }> = [];
+  const responses = await Promise.all(seeds.map(async (seed) => {
+    try {
+      const response = await fetch(seed, {
+        headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; DRONEXSourceDiscovery/1.0)" },
+        redirect: "follow",
+        signal: AbortSignal.timeout(6500),
+      });
+      if (!response.ok) {
+        attempts.push({ url: seed, final_url: response.url, status: response.status });
+        return;
+      }
+      const html = await response.text();
+      attempts.push({ url: seed, final_url: response.url, status: response.status, html_bytes: new TextEncoder().encode(html).length });
+      links.push(...parseOfficialAnchors(html, response.url));
+    } catch (error) {
+      attempts.push({ url: seed, status: "FETCH_ERROR", error: errorInfo(error) });
+    }
+  }));
+  void responses;
+
+  const ranked = links.map((link) => {
+    const text = link.text + " " + new URL(link.url).pathname.replace(/[-_/]+/g, " ");
+    const matched = sourceTitleMatchesProduct(product.name, text, product.slug);
+    const path = new URL(link.url).pathname.toLowerCase();
+    const productPath = /\/(product|products|[a-z0-9-]+)(\/|$)/.test(path)
+      && !/\/(search|collections|list|category|support|news|blog|downloads?)(\/|$)/.test(path);
+    return { ...link, matched, productPath };
+  }).filter((item) => item.matched && item.productPath)
+    .sort((a, b) => Number(b.productPath) - Number(a.productPath));
+  return { urls: [...new Set(ranked.map((item) => item.url))].slice(0, 20), attempts };
+}
+
+async function findIndexedOfficialUrls(supabase: any, product: { name: string; slug: string }): Promise<string[]> {
+  const tokens = sourceIdentityTokens(product.slug.replace(/^dji-/, "").replace(/-/g, " "));
+  const searchTokens = [...new Set([
+    ...tokens.filter((token) => /\d/.test(token) || ["csm", "rtk", "psdk"].includes(token)),
+    tokens.slice(0, 4).join("-"),
+  ])].filter(Boolean).slice(0, 4);
+  const found: string[] = [];
+  for (const token of searchTokens) {
+    const { data, error } = await supabase.from("dji_official_source_index")
+      .select("url,path").ilike("path", "%" + token + "%").limit(80);
+    if (error) {
+      if (String(error.code || "") === "42P01") return [];
+      console.error("DJI official source index lookup failed", errorInfo(error));
+      continue;
+    }
+    for (const row of data || []) {
+      const url = String(row.url || "");
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol === "https:" && isOfficialDjiHost(parsed.hostname)) found.push(url);
+      } catch { /* Ignore invalid indexed URLs. */ }
+    }
+  }
+  return [...new Set(found)].slice(0, 40);
+}
+
+async function runOfficialSitemapWorker(supabase: any): Promise<Record<string, unknown>> {
+  const roots = [
+    "https://www.dji.com/robots.txt",
+    "https://enterprise.dji.com/robots.txt",
+    "https://ag.dji.com/robots.txt",
+    "https://store.dji.com/robots.txt",
+    "https://us.store.dji.com/robots.txt",
+    "https://app-store.dji.com/robots.txt",
+    "https://pro.dji.com/robots.txt",
+  ];
+  const { data: existingJobs, error: jobsReadError } = await supabase
+    .from("dji_official_sitemap_jobs").select("sitemap_url").limit(1);
+  if (jobsReadError) return { ok: false, error: "Sitemap index migration 006 is not installed.", detail: errorInfo(jobsReadError) };
+
+  if (!existingJobs?.length) {
+    const discoveredSitemaps = new Set<string>(["https://www.dji.com/sitemap.xml"]);
+    await Promise.all(roots.map(async (root) => {
+      try {
+        const response = await fetch(root, { headers: { "User-Agent": "Mozilla/5.0 (compatible; DRONEXSourceDiscovery/1.0)" }, signal: AbortSignal.timeout(5000) });
+        if (!response.ok) return;
+        const body = await response.text();
+        for (const line of body.split(/\r?\n/)) {
+          const match = line.match(/^\s*Sitemap:\s*(https:\/\/\S+)/i);
+          if (match) discoveredSitemaps.add(match[1].trim());
+        }
+      } catch { /* Other DJI subdomains may not publish robots.txt. */ }
+    }));
+    const rows = [...discoveredSitemaps].map((sitemap_url) => ({ sitemap_url, status: "queued" }));
+    const { error } = await supabase.from("dji_official_sitemap_jobs").upsert(rows, { onConflict: "sitemap_url", ignoreDuplicates: true });
+    if (error) return { ok: false, error: "Unable to queue DJI official sitemaps.", detail: errorInfo(error) };
+  }
+
+  const { data: jobs, error: claimError } = await supabase.from("dji_official_sitemap_jobs")
+    .select("sitemap_url,attempts").eq("status", "queued").order("created_at", { ascending: true }).limit(4);
+  if (claimError) return { ok: false, error: "Unable to read sitemap jobs.", detail: errorInfo(claimError) };
+  if (!jobs?.length) {
+    const [{ count: indexedCount }, { count: completedCount }, { count: queuedCount }] = await Promise.all([
+      supabase.from("dji_official_source_index").select("url", { count: "exact", head: true }),
+      supabase.from("dji_official_sitemap_jobs").select("sitemap_url", { count: "exact", head: true }).eq("status", "completed"),
+      supabase.from("dji_official_sitemap_jobs").select("sitemap_url", { count: "exact", head: true }).eq("status", "queued"),
+    ]);
+    return { ok: true, processed: 0, indexed_urls: indexedCount || 0, completed_sitemaps: completedCount || 0, queued_sitemaps: queuedCount || 0, message: "No queued official sitemap jobs." };
+  }
+
+  const results: Array<Record<string, unknown>> = [];
+  await Promise.all(jobs.map(async (job: Record<string, unknown>) => {
+    const sitemapUrl = String(job.sitemap_url);
+    await supabase.from("dji_official_sitemap_jobs").update({
+      status: "running", attempts: Number(job.attempts || 0) + 1, started_at: new Date().toISOString(),
+    }).eq("sitemap_url", sitemapUrl);
+    try {
+      const response = await fetch(sitemapUrl, {
+        headers: { "Accept": "application/xml,text/xml,*/*", "User-Agent": "Mozilla/5.0 (compatible; DRONEXSourceDiscovery/1.0)" },
+        redirect: "follow",
+        signal: AbortSignal.timeout(18000),
+      });
+      if (!response.ok) throw new Error("Sitemap HTTP " + response.status);
+      let bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+        bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      }
+      const xml = new TextDecoder().decode(bytes);
+      const locs = [...xml.matchAll(/<loc>\s*([\s\S]*?)\s*<\/loc>/gi)].map((m) => decodeHtmlText(m[1].trim()));
+      const childSitemaps: string[] = [];
+      const pageRows: Array<{ url: string; sitemap_url: string; host: string; path: string }> = [];
+      for (const loc of locs) {
+        try {
+          const parsed = new URL(loc);
+          if (parsed.protocol !== "https:" || !isOfficialDjiHost(parsed.hostname)) continue;
+          if (/\.xml(?:\.gz)?(?:$|\?)/i.test(parsed.pathname)) {
+            childSitemaps.push(parsed.toString());
+          } else {
+            parsed.hash = "";
+            pageRows.push({ url: parsed.toString(), sitemap_url: sitemapUrl, host: parsed.hostname, path: parsed.pathname.toLowerCase() });
+          }
+        } catch { /* Ignore malformed sitemap locations. */ }
+      }
+      for (let offset = 0; offset < pageRows.length; offset += 500) {
+        const { error } = await supabase.from("dji_official_source_index").upsert(pageRows.slice(offset, offset + 500), { onConflict: "url", ignoreDuplicates: true });
+        if (error) throw error;
+      }
+      if (childSitemaps.length) {
+        const childRows = [...new Set(childSitemaps)].map((sitemap_url) => ({ sitemap_url, status: "queued" }));
+        const { error } = await supabase.from("dji_official_sitemap_jobs").upsert(childRows, { onConflict: "sitemap_url", ignoreDuplicates: true });
+        if (error) throw error;
+      }
+      await supabase.from("dji_official_sitemap_jobs").update({
+        status: "completed", finished_at: new Date().toISOString(), last_error: {},
+      }).eq("sitemap_url", sitemapUrl);
+      results.push({ sitemap_url: sitemapUrl, status: "completed", page_urls: pageRows.length, child_sitemaps: childSitemaps.length });
+    } catch (error) {
+      const info = errorInfo(error);
+      await supabase.from("dji_official_sitemap_jobs").update({
+        status: Number(job.attempts || 0) + 1 >= 3 ? "failed" : "queued",
+        last_error: info, finished_at: new Date().toISOString(),
+      }).eq("sitemap_url", sitemapUrl);
+      results.push({ sitemap_url: sitemapUrl, status: "failed", error: info });
+    }
+  }));
+
+  const [{ count: indexedCount }, { count: queuedCount }, { count: completedCount }, { count: failedCount }] = await Promise.all([
+    supabase.from("dji_official_source_index").select("url", { count: "exact", head: true }),
+    supabase.from("dji_official_sitemap_jobs").select("sitemap_url", { count: "exact", head: true }).eq("status", "queued"),
+    supabase.from("dji_official_sitemap_jobs").select("sitemap_url", { count: "exact", head: true }).eq("status", "completed"),
+    supabase.from("dji_official_sitemap_jobs").select("sitemap_url", { count: "exact", head: true }).eq("status", "failed"),
+  ]);
+  return { ok: true, processed: results.length, results, indexed_urls: indexedCount || 0, queued_sitemaps: queuedCount || 0, completed_sitemaps: completedCount || 0, failed_sitemaps: failedCount || 0 };
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
