@@ -455,7 +455,7 @@
         }
       }
       const output=$("source-probe-results");
-      output.textContent=lines.join("\\n");
+      output.textContent=lines.join("\n");
       output.hidden=false;
       setStatus("来源探测结束："+Number(result.matched||0)+" 个找到匹配页面，"+Number(result.unmatched||0)+" 个仍需处理。没有下载图片，也没有修改商品数据。",Number(result.unmatched||0)?"info":"success");
     });
