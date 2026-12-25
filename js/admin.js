@@ -432,7 +432,7 @@
     $("retry-selected").disabled=busy||!retryable;
     const failedCount=djiProducts.filter(p=>p.download_status==="failed").length;
     $("auto-repair-all").disabled=busy||autoRepairPolling||failedCount===0;
-    $("auto-repair-all").textContent=autoRepairPolling?"后台自动修复进行中…":failedCount?"立即重试全部失败商品（"+failedCount+"）":"暂无失败商品";
+    $("auto-repair-all").textContent=autoRepairPolling?"后台自动修复进行中…":failedCount?"强制重试全部失败商品（"+failedCount+"）":"暂无失败商品";
     $("ready-selection-count").textContent="已选择 "+readySelection.size+" 个商品";
     $("bulk-publish").disabled=busy;
     $("bulk-publish").textContent=readySelection.size ? "批量发布到首页（"+readySelection.size+"）" : "批量发布到首页（先选择商品）";
