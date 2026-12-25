@@ -240,11 +240,8 @@ function officialDirectorySeeds(product: { name: string; slug: string }): string
 }
 
 async function discoverOfficialDirectoryCandidates(product: { name: string; slug: string }): Promise<{ urls: string[]; attempts: Array<Record<string, unknown>> }> {
-  const seeds = [
-    ...officialDirectorySeeds(product),
-    "https://www.dji.com/search?keyword=" + encodeURIComponent(product.name),
-    "https://www.dji.com/search?q=" + encodeURIComponent(product.name),
-  ];
+  // Search endpoints are excluded: DJI robots.txt disallows /search paths.
+  const seeds = officialDirectorySeeds(product);
   const attempts: Array<Record<string, unknown>> = [];
   const links: Array<{ url: string; text: string }> = [];
   const responses = await Promise.all(seeds.map(async (seed) => {
@@ -318,6 +315,10 @@ async function runOfficialSitemapWorker(supabase: any): Promise<Record<string, u
   const { data: existingJobs, error: jobsReadError } = await supabase
     .from("dji_official_sitemap_jobs").select("sitemap_url").limit(1);
   if (jobsReadError) return { ok: false, error: "Sitemap index migration 006 is not installed.", detail: errorInfo(jobsReadError) };
+
+  await supabase.from("dji_official_sitemap_jobs").update({
+    status: "queued", started_at: null,
+  }).eq("status", "running").lt("started_at", new Date(Date.now() - 10 * 60 * 1000).toISOString());
 
   if (!existingJobs?.length) {
     const discoveredSitemaps = new Set<string>(["https://www.dji.com/sitemap.xml"]);
@@ -755,6 +756,22 @@ Deno.serve(async (req: Request) => {
       ok: true, batch_id: batch.id, total_products: failedProducts.length,
       product_ids: failedProducts.map((product) => product.id),
       message: "All failed DJI products have been queued for background repair.",
+    });
+  }
+
+  if (action === "source_discovery_status") {
+    const [{ count: indexedCount, error: indexError }, { count: queuedCount }, { count: runningCount }, { count: completedCount }, { count: failedCount }] = await Promise.all([
+      supabase.from("dji_official_source_index").select("url", { count: "exact", head: true }),
+      supabase.from("dji_official_sitemap_jobs").select("sitemap_url", { count: "exact", head: true }).eq("status", "queued"),
+      supabase.from("dji_official_sitemap_jobs").select("sitemap_url", { count: "exact", head: true }).eq("status", "running"),
+      supabase.from("dji_official_sitemap_jobs").select("sitemap_url", { count: "exact", head: true }).eq("status", "completed"),
+      supabase.from("dji_official_sitemap_jobs").select("sitemap_url", { count: "exact", head: true }).eq("status", "failed"),
+    ]);
+    if (indexError) return json({ error: "Official DJI source index is not initialized. Execute migration 006 first.", detail: errorInfo(indexError) }, 503);
+    return json({
+      initialized: true,
+      indexed_urls: indexedCount || 0,
+      sitemaps: { queued: queuedCount || 0, running: runningCount || 0, completed: completedCount || 0, failed: failedCount || 0 },
     });
   }
 
