@@ -44,7 +44,7 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
       "https://store.dji.com/uk/product/dji-air-3-battery-charging-hub?set_region=GB",
     ],
     "dji-air-3s-aircraft-propellers": [
-      "https://store.dji.com/product/dji-air-3-low-noise-propellers",
+      "https://store.dji.com/uk/product/dji-air-3-low-noise-propellers?set_region=GB",
     ],
     "dji-air-3s-nd-filter-set-nd8-32-128": [
       "https://store.dji.com/sg/product/dji-air-3s-nd-filters-set?set_region=SG&vid=173631",
