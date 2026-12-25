@@ -303,9 +303,11 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true, processed: 0, message: "Repair jobs are queued or running." });
       }
     }
-    workerJob = claimedJobs[0] as Record<string, unknown>;
-    action = "import";
-    body.product_ids = [String(workerJob.product_id)];
+    if (claimedJobs?.length) {
+      workerJob = claimedJobs[0] as Record<string, unknown>;
+      action = "import";
+      body.product_ids = [String(workerJob.product_id)];
+    }
   }
 
   if (action === "auto_repair_start") {
