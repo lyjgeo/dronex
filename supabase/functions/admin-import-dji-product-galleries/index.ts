@@ -330,7 +330,25 @@ Deno.serve(async (req: Request) => {
       request_payload: { action: "auto_repair", strategy: "automatic_regional_source_discovery", max_attempts: 4 },
       summary: { action: "auto_repair", status: "queued", total_products: failedProducts.length, queued: failedProducts.length },
     }).select("id").single();
-    if (batchError || !batch) return json({ error: "Unable to create automatic repair batch", detail: errorInfo(batchError) }, 500);
+    if (batchError || !batch) {
+      if ((batchError as { code?: string } | null)?.code === "23505") {
+        const { data: concurrentBatches } = await supabase.from("dji_import_batches")
+          .select("*").eq("status", "running").order("created_at", { ascending: false }).limit(50);
+        const concurrent = (concurrentBatches || []).find((row) =>
+          asText((row.request_payload as Record<string, unknown> | null)?.action) === "auto_repair"
+        );
+        if (concurrent) {
+          const { data: jobs } = await supabase.from("dji_gallery_repair_jobs")
+            .select("product_id").eq("batch_id", concurrent.id);
+          return json({
+            ok: true, already_running: true, batch_id: concurrent.id,
+            total_products: jobs?.length || concurrent.total_products,
+            product_ids: (jobs || []).map((job) => job.product_id),
+          });
+        }
+      }
+      return json({ error: "Unable to create automatic repair batch", detail: errorInfo(batchError) }, 500);
+    }
 
     const itemRows = failedProducts.map((product) => ({
       batch_id: batch.id,
