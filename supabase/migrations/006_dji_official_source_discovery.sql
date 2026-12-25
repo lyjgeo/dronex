@@ -49,7 +49,6 @@ begin
         url := 'https://kmsfbqjvbtzwukahpjmi.supabase.co/functions/v1/admin-import-dji-product-galleries',
         headers := jsonb_build_object(
           'Content-Type', 'application/json',
-          'apikey', 'sb_publishable_aTXofjP_-pCxOnXsFUh4rQ_GCMPTno',
           'Authorization', 'Bearer ' || (
             select decrypted_secret
             from vault.decrypted_secrets
