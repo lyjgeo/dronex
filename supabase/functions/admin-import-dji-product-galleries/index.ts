@@ -1058,7 +1058,7 @@ Deno.serve(async (req: Request) => {
 
     try {
       if (!handle || !sourceCandidates.length) throw new Error("No official DJI source URL candidates could be constructed.");
-      const sourceAttempts: Array<{ url: string; final_url?: string; status: number | string; title?: string; canonical_url?: string; html_bytes?: number }> = [];
+      const sourceAttempts: Array<{ url: string; final_url?: string; status: number | string; title?: string; canonical_url?: string; html_bytes?: number; error?: JsonObject }> = [];
       let html = "";
       let sourceTitle = "";
       let matchedSource = false;
@@ -1073,7 +1073,7 @@ Deno.serve(async (req: Request) => {
             redirect: "follow",
           });
         } catch (error) {
-          sourceAttempts.push({ url: candidate, status: "FETCH_ERROR", title: asText(errorInfo(error).message) });
+          sourceAttempts.push({ url: candidate, status: "FETCH_ERROR", error: errorInfo(error) });
           continue;
         }
         if (!response.ok) {
