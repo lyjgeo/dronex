@@ -228,7 +228,7 @@
     return list;
   }
   function matches(p, query) { return !query || (p.name + " " + p.slug).toLowerCase().includes(query); }
-  function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)).filter(p => downloadFilter === "failed" ? ["failed","partial"].includes(p.download_status) : downloadFilter === "not_started" ? p.download_status === "not_downloaded" : downloadFilter === "downloading" ? p.download_status === "downloading" : true); }
+  function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)).filter(p => downloadFilter === "failed" ? p.download_status === "failed" : downloadFilter === "not_started" ? p.download_status === "not_downloaded" : downloadFilter === "downloading" ? p.download_status === "downloading" : true); }
   function filteredReady() { const q = $("ready-search").value.trim().toLowerCase(); return readyProducts().filter(p => matches(p,q)); }
   function pageSlice(list, page) {
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
@@ -247,7 +247,7 @@
     addSummaryChip("download-summary",pending.length+" 个待下载（含失败）",()=>{switchTab("download");downloadFilter="all";$("download-search").value="";downloadPage=1;renderDownloadList();});
     addSummaryChip("download-summary",notStarted+" 个尚未尝试",()=>{switchTab("download");downloadFilter="not_started";$("download-search").value="";downloadPage=1;renderDownloadList();});
     addSummaryChip("download-summary",downloading+" 个下载处理中",()=>{switchTab("download");downloadFilter="downloading";$("download-search").value="";downloadPage=1;renderDownloadList();});
-    addSummaryChip("download-summary",failed+" 个失败或部分失败",()=>{switchTab("download");downloadFilter="failed";$("download-search").value="";downloadPage=1;renderDownloadList();});
+    addSummaryChip("download-summary",failed+" 个下载失败",()=>{switchTab("download");downloadFilter="failed";$("download-search").value="";downloadPage=1;renderDownloadList();});
     $("ready-summary").replaceChildren();
     addSummaryChip("ready-summary",ready.length+" 个图库完整",()=>{$("publication-filter").value="all";readyPage=1;readySelection.clear();renderReadyList();});
     addSummaryChip("ready-summary",ready.filter(p=>p.is_published).length+" 个已发布",()=>{$("publication-filter").value="published";readyPage=1;readySelection.clear();renderReadyList();});
@@ -266,23 +266,29 @@
     const done = products.filter(p => p.latest_import_status === "completed" || p.download_status === "downloaded" || p.latest_import_status === "partial" || p.latest_import_status === "failed").length;
     const running = products.filter(p => p.latest_import_status === "running" || p.download_status === "downloading").length;
     const waiting = Math.max(0, downloadProgress.ids.length - done - running);
-    const imageTotal = products.reduce((sum,p) => sum + Number(p.source_image_count || 0), 0);
-    const imageDone = products.reduce((sum,p) => sum + Number(p.uploaded_count || 0) + Number(p.failed_count || 0), 0);
     const current = products.find(p => p.latest_import_status === "running" || p.download_status === "downloading");
-    $("download-progress-title").textContent = downloadProgress.label + " · 商品 " + done + " / " + downloadProgress.ids.length + " 个已处理";
-    $("download-progress-meta").textContent = "正在处理 " + running + " 个 · 等待 " + waiting + " 个" + (imageTotal ? " · 图片 " + Math.min(imageDone,imageTotal) + " / " + imageTotal + " 张" : "");
+    const currentImageTotal = Number(current?.source_image_count || 0);
+    const currentImageDone = Number(current?.uploaded_count || 0) + Number(current?.failed_count || 0);
+    const currentFraction = current ? (currentImageTotal > 0 ? Math.min(0.99, currentImageDone / currentImageTotal) : 0.03) : 0;
+    const progressUnits = Math.min(downloadProgress.ids.length, done + currentFraction);
+    const percent = downloadProgress.ids.length ? Math.floor(progressUnits / downloadProgress.ids.length * 100) : 100;
+    const failed = products.filter(p => p.latest_import_status === "failed" || p.latest_import_status === "partial").length;
+    $("download-progress-title").textContent = downloadProgress.label + " · " + percent + "% · 商品 " + done + " / " + downloadProgress.ids.length + " 个已处理";
+    $("download-progress-meta").textContent = "已成功 " + products.filter(p => p.latest_import_status === "completed" || p.download_status === "downloaded").length + " 个 · 失败 " + failed + " 个 · 等待 " + waiting + " 个";
+    $("download-progress-percent").textContent = percent + "%";
     $("download-progress-bar").max = downloadProgress.ids.length || 1;
-    $("download-progress-bar").value = done;
-    $("download-progress-current").textContent = current
-      ? "当前商品：" + current.name + (Number(current.source_image_count || 0) > 0
-          ? " · 图片 " + (Number(current.uploaded_count || 0) + Number(current.failed_count || 0)) + " / " + current.source_image_count + " 张"
-          : " · 正在读取 DJI 官方商品页面")
-      : waiting ? "正在准备下一个商品…" : "本批商品已处理完毕，正在确认最终结果…";
+    $("download-progress-bar").value = downloadProgress.finished ? (downloadProgress.ids.length || 1) : progressUnits;
+    $("download-progress-current").textContent = downloadProgress.finished
+      ? "本批处理已结束。成功商品已移入“已下载商品”，失败商品仍保留在待下载列表。"
+      : current
+        ? "当前商品：" + current.name + (currentImageTotal > 0
+            ? " · 图片 " + currentImageDone + " / " + currentImageTotal + " 张"
+            : " · 正在读取 DJI 官方商品页面")
+        : waiting ? "正在准备下一个商品…" : "正在确认最终结果…";
     const details = products.map(p => {
       const state = p.latest_import_status === "running" || p.download_status === "downloading" ? "下载中"
         : p.latest_import_status === "completed" || p.download_status === "downloaded" ? "已完成"
-        : p.latest_import_status === "partial" ? "部分失败"
-        : p.latest_import_status === "failed" ? "失败"
+        : p.latest_import_status === "partial" || p.latest_import_status === "failed" ? "下载失败"
         : "等待中";
       const count = Number(p.source_image_count || 0);
       const progress = count ? " · " + (Number(p.uploaded_count || 0) + Number(p.failed_count || 0)) + "/" + count + " 张" : "";
@@ -321,7 +327,7 @@
     const name=document.createElement("div");name.className="product-name";name.textContent=product.name;
     const meta=document.createElement("div");meta.className="product-meta";meta.textContent=product.slug+" · "+product.image_count+" 张已存储图片";
     const pill=document.createElement("span");pill.className="status-pill "+product.download_status;
-    pill.textContent=({not_downloaded:"尚未下载",downloading:"下载处理中",partial:"部分下载失败",failed:"下载失败",downloaded:"已完整下载"})[product.download_status]||"状态未知";
+    pill.textContent=({not_downloaded:"尚未下载",downloading:"下载处理中",partial:"下载失败",failed:"下载失败",downloaded:"已完整下载"})[product.download_status]||"状态未知";
     main.append(name,meta,pill);
     if(mode==="ready"){
       const pub=document.createElement("span");pub.className="status-pill "+(product.is_published?"downloaded":"");pub.textContent=product.is_published?"已发布到网站":"尚未发布";main.appendChild(pub);
@@ -329,7 +335,7 @@
       const err=document.createElement("div");err.className="error-detail";err.textContent=[product.error_code,product.error_message].filter(Boolean).join(" · ");main.appendChild(err);
     }
     row.append(checkbox,main);
-    if(mode==="download"&&["failed","partial"].includes(product.download_status)){
+    if(mode==="download"&&product.download_status==="failed"){
       const retry=document.createElement("button");retry.type="button";retry.className="secondary row-action";retry.textContent="重试";retry.addEventListener("click",()=>retryOne(product));row.appendChild(retry);
     }
     return row;
@@ -355,7 +361,7 @@
   function updateSelectionCounts(){
     $("download-selection-count").textContent="已选择 "+downloadSelection.size+" / 20";
     $("download-selected").disabled=busy||downloadSelection.size===0;
-    const retryable=[...downloadSelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&["failed","partial"].includes(p.download_status);});
+    const retryable=[...downloadSelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&p.download_status==="failed";});
     $("retry-selected").disabled=busy||!retryable;
     $("ready-selection-count").textContent="已选择 "+readySelection.size+" 个商品";
     $("bulk-publish").disabled=busy;
@@ -384,10 +390,12 @@
         progressPolling = false;
         await loadDjiProducts();
         downloadSelection.clear();$("download-search").value="";
-        setStatus("本批下载完成："+Number(result.completed||0)+" 个成功，"+Number(result.partial||0)+" 个部分失败，"+Number(result.failed||0)+" 个失败。",result.failed||result.partial?"error":"success");
+        const failedCount=Number(result.failed||0)+Number(result.partial||0);
+        setStatus("本批下载完成："+Number(result.completed||0)+" 个成功，"+failedCount+" 个失败。",failedCount?"error":"success");
+        downloadProgress.finished = true;
       } finally {
         progressPolling = false;
-        downloadProgress = null;
+        if (downloadProgress) downloadProgress.finished = true;
         renderDownloadProgress();
       }
     });
@@ -398,13 +406,26 @@
   }
   async function retryOne(product){
     await runBusy("正在重试 "+product.name+"…",async()=>{
-      const result=await retryProduct(product);await loadDjiProducts();
-      const status=result.status||result.results?.[0]?.status||"unknown";
-      setStatus(product.name+" 重试结果："+status+"。",status==="completed"?"success":"info");
+      downloadProgress = { ids:[product.id], label:"商品重试进度", finished:false };
+      renderDownloadProgress();
+      progressPolling = true;
+      window.setTimeout(pollDownloadProgress, 250);
+      try {
+        const result=await retryProduct(product);
+        progressPolling = false;
+        await loadDjiProducts();
+        const status=result.status||result.results?.[0]?.status||"unknown";
+        downloadProgress.finished = true;
+        setStatus(product.name+" 重试结果："+(status==="completed"?"下载成功":"下载失败")+(Number(result.failed||0)?"，仍有 "+Number(result.failed)+" 张图片失败。":"。"),status==="completed"?"success":"error");
+      } finally {
+        progressPolling = false;
+        if (downloadProgress) downloadProgress.finished = true;
+        renderDownloadProgress();
+      }
     });
   }
   async function retrySelected(){
-    const products=[...downloadSelection].map(id=>djiProducts.find(p=>p.id===id)).filter(p=>p&&["failed","partial"].includes(p.download_status));
+    const products=[...downloadSelection].map(id=>djiProducts.find(p=>p.id===id)).filter(p=>p&&p.download_status==="failed");
     if(!products.length)return;
     await runBusy("正在逐个重试 "+products.length+" 个失败商品…",async()=>{
       const ids=products.map(p=>p.id);
@@ -417,11 +438,12 @@
         for(const p of products){try{results.push(await retryProduct(p));}catch(e){results.push({status:"request_failed",error:e.message});}}
         await loadDjiProducts();
         downloadSelection.clear();
-        const ok=results.filter(r=>r.status==="completed"||r.status==="completed"||r.results?.[0]?.status==="completed").length;
-        setStatus("重试结束："+ok+" 个商品已完整下载；其余商品仍留在待下载列表。",ok===results.length?"success":"info");
+        const ok=results.filter(r=>r.status==="completed"||r.results?.[0]?.status==="completed").length;
+        downloadProgress.finished = true;
+        setStatus("重试结束："+ok+" 个商品已完整下载；"+(results.length-ok)+" 个仍下载失败，继续留在待下载列表。",ok===results.length?"success":"error");
       } finally {
         progressPolling = false;
-        downloadProgress = null;
+        if (downloadProgress) downloadProgress.finished = true;
         renderDownloadProgress();
       }
     });
