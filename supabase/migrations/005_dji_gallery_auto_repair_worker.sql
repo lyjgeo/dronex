@@ -34,7 +34,7 @@ create unique index if not exists dji_import_batches_one_active_auto_repair_idx
   on public.dji_import_batches ((request_payload->>'action'))
   where status = 'running' and request_payload->>'action' = 'auto_repair';
 
-do $
+do $$
 begin
   if not exists (
     select 1 from vault.secrets where name = 'dji_gallery_worker_token'
