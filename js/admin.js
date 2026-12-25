@@ -393,6 +393,7 @@
     $("download-selected").disabled=busy||downloadSelection.size===0;
     const retryable=[...downloadSelection].some(id=>{const p=djiProducts.find(x=>x.id===id);return p&&p.download_status==="failed";});
     $("retry-selected").disabled=busy||!retryable;
+    $("probe-selected").disabled=busy||downloadSelection.size===0;
     $("ready-selection-count").textContent="已选择 "+readySelection.size+" 个商品";
     $("bulk-publish").disabled=busy;
     $("bulk-publish").textContent=readySelection.size ? "批量发布到首页（"+readySelection.size+"）" : "批量发布到首页（先选择商品）";
@@ -430,6 +431,36 @@
       }
     });
   }
+  async function probeSelected(){
+    const ids=[...downloadSelection].slice(0,20);
+    if(!ids.length){setStatus("请先选择 1 至 20 个商品，再执行官方来源探测。","info");return;}
+    await runBusy("正在批量探测 "+ids.length+" 个商品的 DJI 官方来源页面；本操作不会下载或修改图片…",async()=>{
+      const result=await callGalleryImporter({action:"probe_sources",product_ids:ids});
+      const lines=[
+        "官方来源探测完成",
+        "商品："+Number(result.total_products||0)+" 个",
+        "找到匹配页面："+Number(result.matched||0)+" 个",
+        "未找到匹配页面："+Number(result.unmatched||0)+" 个",
+        "",
+        "逐商品结果："
+      ];
+      for(const item of result.results||[]){
+        lines.push("");
+        lines.push((item.status==="matched"?"[找到] ":"[未找到] ")+item.product_name+"（"+item.product_slug+"）");
+        if(item.recommended_source_url)lines.push("建议来源："+item.recommended_source_url);
+        if(item.source_title)lines.push("页面标题："+item.source_title);
+        if(item.failure_reason)lines.push("原因："+item.failure_reason);
+        for(const attempt of item.attempts||[]){
+          lines.push("尝试："+attempt.url+" | HTTP "+attempt.status+" | 最终地址："+(attempt.final_url||"无")+" | 标题："+(attempt.title||"无"));
+        }
+      }
+      const output=$("source-probe-results");
+      output.textContent=lines.join("\\n");
+      output.hidden=false;
+      setStatus("来源探测结束："+Number(result.matched||0)+" 个找到匹配页面，"+Number(result.unmatched||0)+" 个仍需处理。没有下载图片，也没有修改商品数据。",Number(result.unmatched||0)?"info":"success");
+    });
+  }
+
   async function retryProduct(product){
     if(product.can_retry_images)return callGalleryImporter({action:"retry_product",product_id:product.id});
     return callGalleryImporter({action:"import",product_ids:[product.id]});
@@ -492,6 +523,8 @@
       setStatus("已成功更新 "+Number(result.updated_count||0)+" 个商品的发布状态。","success");
     });
   }
+
+  $("probe-selected").addEventListener("click",probeSelected);
 
   async function restoreSession(){
     if(!session?.access_token){showSignedOut();return;}
