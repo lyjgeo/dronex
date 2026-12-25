@@ -213,7 +213,7 @@ function sourceTitleMatchesProduct(productName: string, sourceTitle: string, pro
   if (!tokens.length) return false;
 
   // Numeric model identifiers and well-known DJI model abbreviations must all match.
-  const modelTokens = tokens.filter((token) => /\d/.test(token) || ["csm", "rtk", "psdk"].includes(token));
+  const modelTokens = tokens.filter((token) => /\d/.test(token) || ["csm", "rtk", "psdk", "ag"].includes(token));
   if (modelTokens.some((token) => !titleTokens.has(token))) return false;
 
   const meaningful = tokens.filter((token) => token.length >= 3 || modelTokens.includes(token));
@@ -279,7 +279,7 @@ async function discoverOfficialDirectoryCandidates(product: { name: string; slug
 async function findIndexedOfficialUrls(supabase: any, product: { name: string; slug: string }): Promise<string[]> {
   const tokens = sourceIdentityTokens(product.slug.replace(/^dji-/, "").replace(/-/g, " "));
   const searchTokens = [...new Set([
-    ...tokens.filter((token) => /\d/.test(token) || ["csm", "rtk", "psdk"].includes(token)),
+    ...tokens.filter((token) => (/\d/.test(token) && token.length > 1) || ["csm", "rtk", "psdk", "ag"].includes(token)),
     tokens.slice(0, 4).join("-"),
   ])].filter(Boolean).slice(0, 4);
   const found: string[] = [];
@@ -295,7 +295,8 @@ async function findIndexedOfficialUrls(supabase: any, product: { name: string; s
       const url = String(row.url || "");
       try {
         const parsed = new URL(url);
-        if (parsed.protocol === "https:" && isOfficialDjiHost(parsed.hostname)) found.push(url);
+        if (parsed.protocol === "https:" && isOfficialDjiHost(parsed.hostname)
+          && !/\/(?:specs?|faq|downloads?|support|news|blog|videos?|tutorials?)(?:\/|$)/i.test(parsed.pathname)) found.push(url);
       } catch { /* Ignore invalid indexed URLs. */ }
     }
   }
@@ -365,7 +366,8 @@ async function runOfficialSitemapWorker(supabase: any): Promise<Record<string, u
       if (!response.ok) throw new Error("Sitemap HTTP " + response.status);
       let bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
-        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+        const gzipBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+        const stream = new Blob([gzipBuffer]).stream().pipeThrough(new DecompressionStream("gzip"));
         bytes = new Uint8Array(await new Response(stream).arrayBuffer());
       }
       const xml = new TextDecoder().decode(bytes);
@@ -1497,7 +1499,7 @@ Deno.serve(async (req: Request) => {
               const finalHost = new URL(String(result.attempt.final_url || result.candidate)).hostname;
               if (!isOfficialDjiHost(finalHost)) continue;
             } catch { continue; }
-            sourceUrl = result.candidate;
+            sourceUrl = String(result.attempt.final_url || result.candidate);
             html = result.html;
             sourceTitle = result.title || "";
             matchedSource = true;
