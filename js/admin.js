@@ -311,7 +311,7 @@
       ? Number(serverStats.failed || 0)
       : products.filter(p => p.latest_import_status === "failed" || p.latest_import_status === "partial").length;
     $("download-progress-title").textContent = downloadProgress.label + " · " + percent + "% · 商品 " + done + " / " + total + " 个已处理";
-    $("download-progress-meta").textContent = "已成功 " + (serverStats ? Number(serverStats.completed || 0) : products.filter(p => p.latest_import_status === "completed" || p.download_status === "downloaded").length) + " 个 · 失败 " + failed + " 个 · 后台排队 " + waiting + " 个";
+    $("download-progress-meta").textContent = "已成功 " + (serverStats ? Number(serverStats.completed || 0) : products.filter(p => p.latest_import_status === "completed" || p.download_status === "downloaded").length) + " 个 · 处理中 " + running + " 个 · 失败 " + failed + " 个 · 后台排队 " + waiting + " 个";
     $("download-progress-percent").textContent = percent + "%";
     $("download-progress-bar").max = downloadProgress.ids.length || 1;
     $("download-progress-bar").value = downloadProgress.finished ? (downloadProgress.ids.length || 1) : progressUnits;
