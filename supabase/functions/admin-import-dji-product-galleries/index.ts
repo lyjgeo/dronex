@@ -151,24 +151,31 @@ function sourceTitleMatchesProduct(productName: string, sourceTitle: string, pro
 
 function regionalSourceCandidates(candidates: string[]): string[] {
   const expanded = [...candidates];
+  const regions = [
+    { path: "uk", code: "GB" },
+    { path: "ca", code: "CA" },
+    { path: "sg", code: "SG" },
+    { path: "nl", code: "NL" },
+    { path: "de", code: "DE" },
+    { path: "au", code: "AU" },
+  ];
   for (const candidate of candidates) {
     try {
       const url = new URL(candidate);
-      if (url.hostname === "store.dji.com" && /^\/product\//.test(url.pathname)) {
-        const regional = new URL(url.toString());
-        regional.pathname = "/uk" + url.pathname;
-        regional.searchParams.set("set_region", "GB");
-        expanded.push(regional.toString());
-      } else if (url.hostname === "app-store.dji.com" && /^(\/product\/|\/uk\/product\/)/.test(url.pathname)) {
-        const regional = new URL(url.toString());
-        regional.hostname = "store.dji.com";
-        if (regional.pathname.startsWith("/product/")) regional.pathname = "/uk" + regional.pathname;
-        regional.searchParams.set("set_region", "GB");
-        expanded.push(regional.toString());
+      if ((url.hostname === "store.dji.com" || url.hostname === "app-store.dji.com")
+        && /^\/(?:[a-z]{2}\/)?product\//.test(url.pathname)) {
+        const productPath = url.pathname.replace(/^\/[a-z]{2}(?=\/product\/)/, "");
+        for (const region of regions) {
+          const regional = new URL(url.toString());
+          regional.hostname = "store.dji.com";
+          regional.pathname = "/" + region.path + productPath;
+          regional.searchParams.set("set_region", region.code);
+          expanded.push(regional.toString());
+        }
       }
     } catch { /* Ignore malformed source candidates. */ }
   }
-  return [...new Set(expanded)].slice(0, 5);
+  return [...new Set(expanded)].slice(0, 14);
 }
 
 function json(body: unknown, status = 200) {
@@ -183,7 +190,9 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   const authorization = req.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
+  const bearerToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  const body = await req.json().catch(() => ({}));
+  let action = asText(body.action) || "import";
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -191,18 +200,27 @@ Deno.serve(async (req: Request) => {
     { auth: { persistSession: false } },
   );
 
-  const { data: authData, error: authError } = await supabase.auth.getUser(authorization.slice(7));
-  if (authError || !authData.user) return json({ error: "Invalid administrator session" }, 401);
+  const { data: workerTokenValid, error: workerTokenError } = bearerToken
+    ? await supabase.rpc("verify_dji_gallery_worker_token", { p_token: bearerToken })
+    : { data: false, error: null };
+  const isWorkerRequest = !workerTokenError && workerTokenValid === true;
+  let authData: { user: { id: string } } | null = null;
 
-  const { data: roles, error: roleError } = await supabase
-    .from("user_roles").select("role").eq("user_id", authData.user.id);
-  if (roleError) return json({ error: "Unable to verify administrator role", detail: errorInfo(roleError) }, 500);
-  if (!(roles || []).some((item) => ["admin", "super_admin"].includes(item.role))) {
-    return json({ error: "Admin access required" }, 403);
+  if (isWorkerRequest) {
+    if (action !== "auto_repair_worker") return json({ error: "Internal worker token cannot access this action." }, 403);
+  } else {
+    if (!bearerToken) return json({ error: "Unauthorized" }, 401);
+    const { data, error: authError } = await supabase.auth.getUser(bearerToken);
+    if (authError || !data.user) return json({ error: "Invalid administrator session" }, 401);
+    authData = { user: { id: data.user.id } };
+
+    const { data: roles, error: roleError } = await supabase
+      .from("user_roles").select("role").eq("user_id", data.user.id);
+    if (roleError) return json({ error: "Unable to verify administrator role", detail: errorInfo(roleError) }, 500);
+    if (!(roles || []).some((item) => ["admin", "super_admin"].includes(item.role))) {
+      return json({ error: "Admin access required" }, 403);
+    }
   }
-
-  const body = await req.json().catch(() => ({}));
-  const action = asText(body.action) || "import";
 
   if (action === "history") {
     const { data: batches, error: batchError } = await supabase
@@ -459,6 +477,7 @@ Deno.serve(async (req: Request) => {
         : imageCount > 0;
       const downloadStatus = downloaded ? "downloaded"
         : latestStatus === "partial" || latestStatus === "failed" ? "failed"
+        : latestStatus === "running" && latest?.stage === "queued" ? "queued"
         : latestStatus === "running" ? "downloading"
         : "not_downloaded";
       return {
@@ -593,13 +612,18 @@ Deno.serve(async (req: Request) => {
     const completed = (items || []).filter((item) => item.status === "completed").length;
     const failed = (items || []).filter((item) => item.status === "failed" || item.status === "partial").length;
     const partial = 0;
-    const total = (items || []).length;
-    const status = failed > 0 ? "failed" : "completed";
-    const summary = { total_products: total, completed, partial, failed };
+    const runningItems = (items || []).filter((item) => item.status === "running").length;
+    const { data: jobs, error: jobsError } = await supabase
+      .from("dji_gallery_repair_jobs").select("status").eq("batch_id", batchId);
+    if (jobsError) throw jobsError;
+    const queuedJobs = (jobs || []).filter((job) => job.status === "queued" || job.status === "running").length;
+    const total = Math.max((items || []).length, (jobs || []).length);
+    const status = runningItems > 0 || queuedJobs > 0 ? "running" : failed > 0 ? "failed" : "completed";
+    const summary = { total_products: total, completed, partial, failed, running: Math.max(runningItems, queuedJobs) };
     const { error: updateError } = await supabase.from("dji_import_batches").update({
       status, total_products: total, completed_products: completed,
       partial_products: partial, failed_products: failed,
-      summary, finished_at: new Date().toISOString(),
+      summary, finished_at: status === "running" ? null : new Date().toISOString(),
     }).eq("id", batchId);
     if (updateError) throw updateError;
     return { status, ...summary };
