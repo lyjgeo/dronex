@@ -39,6 +39,27 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
   const slug = String(product.slug || "").trim();
   const agrasMatch = name.match(/\b(T100|T70P|T55|T50|T25P|T25)\b/i);
   if (agrasMatch) return ["https://ag.dji.com/" + agrasMatch[1].toLowerCase()];
+  const explicitSourceUrls: Record<string, string[]> = {
+    "dji-acc-air-3s-battery": [
+      "https://app-store.dji.com/uk/product/dji-air-3s-intelligent-flight-battery",
+    ],
+    "dji-acc-avata-2-battery": [
+      "https://app-store.dji.com/product/dji-avata-2-intelligent-flight-battery",
+    ],
+    "dji-avata-2-nd-filter-set-nd8-16-32": [
+      "https://app-store.dji.com/product/dji-avata-2-nd-filters-set-8-32",
+    ],
+    "dji-avata-360": [
+      "https://store.dji.com/ca/product/dji-avata-360",
+    ],
+    "dji-avata-360-charging-hub": [
+      "https://store.dji.com/uk/product/dji-avata-360-charging-hub",
+    ],
+    "dji-avata-360-intelligent-flight-battery": [
+      "https://store.dji.com/ca/product/dji-avata-360-intelligent-flight-battery",
+    ],
+  };
+  if (explicitSourceUrls[slug]) return explicitSourceUrls[slug];
   const explicitAliases: Record<string, string> = {
     "dji-air-3s-65w-car-charger": "dji-65w-car-charger",
     "dji-acc-65w-portable-charger": "dji-65w-portable-charger",
