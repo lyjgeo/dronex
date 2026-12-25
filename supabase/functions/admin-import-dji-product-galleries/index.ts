@@ -318,7 +318,44 @@ async function findIndexedOfficialUrls(supabase: any, product: { name: string; s
       } catch { /* Ignore invalid indexed URLs. */ }
     }
   }
-  return [...new Set(found)].slice(0, 120);
+  // Rank indexed paths by how closely their product URL matches the complete
+  // product name/slug. Sitemap order and broad terms such as "charging" or "rtk"
+  // are not reliable relevance signals and can otherwise crowd out exact pages.
+  const nameTokens = sourceIdentityTokens(product.name);
+  const allTokens = [...new Set([...nameTokens, ...parts.filter((token) => token !== "acc")])];
+  const modelTokensForRanking = allTokens.filter((token) =>
+    /\\d/.test(token) || ["csm", "rtk", "psdk", "ag"].includes(token)
+  );
+  const byCanonicalPath = new Map<string, { url: string; score: number; regionRank: number }>();
+  for (const url of new Set(found)) {
+    try {
+      const parsed = new URL(url);
+      const path = parsed.pathname.toLowerCase();
+      const pathTokens = new Set(path.match(/[a-z0-9]+/g) || []);
+      const modelMatches = modelTokensForRanking.filter((token) => pathTokens.has(token)).length;
+      const nameMatches = nameTokens.filter((token) => pathTokens.has(token)).length;
+      const isProductPath = /\\/product\\//.test(path);
+      const score = modelMatches * 100 + nameMatches * 10 + (isProductPath ? 25 : 0);
+      const localePath = path.replace(/^\\/[a-z]{2}(?:-[a-z]{2})?(?=\\/)/, "");
+      const regionRank = /^\\/uk\\//.test(path) ? 12
+        : /^\\/sg\\//.test(path) ? 11
+        : /^\\/ca\\//.test(path) ? 10
+        : /^\\/nl\\//.test(path) ? 9
+        : /^\\/de\\//.test(path) ? 8
+        : /^\\/au\\//.test(path) ? 7
+        : /^\\/hk-en\\//.test(path) ? 6
+        : /^\\/hk\\//.test(path) ? 5
+        : 4;
+      const previous = byCanonicalPath.get(localePath);
+      if (!previous || score > previous.score || (score === previous.score && regionRank > previous.regionRank)) {
+        byCanonicalPath.set(localePath, { url, score, regionRank });
+      }
+    } catch { /* Ignore malformed indexed URLs. */ }
+  }
+  return [...byCanonicalPath.values()]
+    .sort((a, b) => b.score - a.score || b.regionRank - a.regionRank || a.url.localeCompare(b.url))
+    .map((item) => item.url)
+    .slice(0, 120);
 }
 
 async function runOfficialSitemapWorker(supabase: any): Promise<Record<string, unknown>> {
