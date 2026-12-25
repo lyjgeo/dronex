@@ -74,7 +74,7 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
       "https://store.dji.com/uk/product/dji-avata-2-propellers?vid=164931&set_region=GB",
     ],
     "dji-acc-avata-2-charging-hub": [
-      "https://store.dji.com/product/dji-avata-2-two-way-charging-hub?vid=164931",
+      "https://store.dji.com/uk/product/dji-avata-2-two-way-charging-hub?vid=164931&set_region=GB",
     ],
     "dji-avata-360": [
       "https://store.dji.com/ca/product/dji-avata-360?set_region=CA",
@@ -89,7 +89,7 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
       "https://store.dji.com/nl/product/bs100-intelligent-battery-station?set_region=NL",
     ],
     "dji-bs65-intelligent-battery-station": [
-      "https://store.dji.com/product/bs65-intelligent-battery-station?vid=141081",
+      "https://store.dji.com/uk/product/bs65-intelligent-battery-station?vid=141081&set_region=GB",
     ],
     "dji-cellular-dongle-2": [
       "https://store.dji.com/lt/product/dji-cellular-2?set_region=LT",
