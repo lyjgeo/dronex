@@ -1127,7 +1127,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const { data: priorImageLogs, error: priorLogsError } = await supabase
-        .from("dji_import_image_logs").select("image_index,attempt_no,status")
+        .from("dji_import_image_logs").select("image_index,attempt_no,status,source_url")
         .eq("import_item_id", String(item.id)).order("attempt_no", { ascending: false });
       if (priorLogsError) throw priorLogsError;
       const latestLogByImage = new Map<number, Record<string, unknown>>();
@@ -1140,7 +1140,7 @@ Deno.serve(async (req: Request) => {
       for (const [index, sourceImage] of sourceImages.entries()) {
         const imageIndex = index + 1;
         const previous = latestLogByImage.get(imageIndex);
-        if (previous?.status === "uploaded") {
+        if (previous?.status === "uploaded" && previous.source_url === sourceImage) {
           imageResults.push({ image: imageIndex, status: "uploaded", skipped: true });
         } else {
           let attemptNo = Number(previous?.attempt_no || 0) + 1;
