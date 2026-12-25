@@ -253,7 +253,7 @@
     });
   }
   function matches(p, query) { return !query || (p.name + " " + p.slug).toLowerCase().includes(query); }
-  function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)).filter(p => downloadFilter === "failed" ? p.download_status === "failed" : downloadFilter === "not_started" ? p.download_status === "not_downloaded" : downloadFilter === "downloading" ? p.download_status === "downloading" : true); }
+  function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)).filter(p => downloadFilter === "failed" ? p.download_status === "failed" : downloadFilter === "not_started" ? p.download_status === "not_downloaded" : downloadFilter === "queued" ? p.download_status === "queued" : downloadFilter === "downloading" ? ["downloading","queued"].includes(p.download_status) : true); }
   function filteredReady() { const q = $("ready-search").value.trim().toLowerCase(); return readyProducts().filter(p => matches(p,q)); }
   function pageSlice(list, page) {
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
@@ -268,9 +268,11 @@
     const failed = pending.filter(p => ["failed","partial"].includes(p.download_status)).length;
     const notStarted = pending.filter(p => p.download_status === "not_downloaded").length;
     const downloading = pending.filter(p => p.download_status === "downloading").length;
+    const queued = pending.filter(p => p.download_status === "queued").length;
     $("download-summary").replaceChildren();
     addSummaryChip("download-summary",pending.length+" 个待下载（含失败）",()=>{switchTab("download");downloadFilter="all";$("download-search").value="";downloadPage=1;renderDownloadList();});
     addSummaryChip("download-summary",notStarted+" 个尚未尝试",()=>{switchTab("download");downloadFilter="not_started";$("download-search").value="";downloadPage=1;renderDownloadList();});
+    addSummaryChip("download-summary",queued+" 个后台排队中",()=>{switchTab("download");downloadFilter="queued";$("download-search").value="";downloadPage=1;renderDownloadList();});
     addSummaryChip("download-summary",downloading+" 个下载处理中",()=>{switchTab("download");downloadFilter="downloading";$("download-search").value="";downloadPage=1;renderDownloadList();});
     addSummaryChip("download-summary",failed+" 个下载失败",()=>{switchTab("download");downloadFilter="failed";$("download-search").value="";downloadPage=1;renderDownloadList();});
     $("ready-summary").replaceChildren();
@@ -387,7 +389,7 @@
       main.appendChild(completed);
     }
     const pill=document.createElement("span");pill.className="status-pill "+product.download_status;
-    pill.textContent=({not_downloaded:"尚未下载",downloading:"下载处理中",partial:"下载失败",failed:"下载失败",downloaded:"已完整下载"})[product.download_status]||"状态未知";
+    pill.textContent=({not_downloaded:"尚未下载",queued:"后台排队中",downloading:"下载处理中",partial:"下载失败",failed:"下载失败",downloaded:"已完整下载"})[product.download_status]||"状态未知";
     main.append(name,meta,pill);
     if(mode==="ready"){
       const pub=document.createElement("span");pub.className="status-pill "+(product.is_published?"downloaded":"");pub.textContent=product.is_published?"已发布到网站":"尚未发布";main.appendChild(pub);
