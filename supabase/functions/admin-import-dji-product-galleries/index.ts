@@ -39,8 +39,11 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
   const slug = String(product.slug || "").trim();
   const agrasMatch = name.match(/\b(T100|T70P|T55|T50|T25P|T25)\b/i);
   if (agrasMatch) return ["https://ag.dji.com/" + agrasMatch[1].toLowerCase()];
-  const slugs = [slug];
-  if (slug.startsWith("dji-acc-")) slugs.push(slug.replace(/^dji-acc-/, "dji-"));
+  const explicitAliases: Record<string, string> = {
+    "dji-air-3s-65w-car-charger": "dji-65w-car-charger",
+  };
+  const slugs = [explicitAliases[slug] || slug];
+  if (!explicitAliases[slug] && slug.startsWith("dji-acc-")) slugs.push(slug.replace(/^dji-acc-/, "dji-"));
   const candidates: string[] = [];
   for (const value of slugs) {
     if (!value) continue;
@@ -59,12 +62,26 @@ function extractDjiImageUrls(html: string): string[] {
     try {
       const parsed = new URL(raw.replace(/[),;]+$/, ""));
       const host = parsed.hostname.toLowerCase();
-      const trustedHost = /(^|\.)(djiits\.com|djicdn\.com|dji\.com)$/.test(host);
-      if (!trustedHost || !/\.(jpe?g|png|webp)$/i.test(parsed.pathname)) continue;
+      const trustedHost = /(^|\.)(djiits\.com|djicdn\.com|dji\.com)$/.test(host)
+        && host !== "store.dji.com" && host !== "us.store.dji.com";
+      const path = parsed.pathname.toLowerCase();
+      const width = Number(parsed.searchParams.get("width") || 0);
+      if (!trustedHost || !/\.(jpe?g|png|webp|avif)$/i.test(path)) continue;
+      if (/favicon|logo|icon|avatar|placeholder|sprite/.test(path)) continue;
+      if (width > 0 && width < 300) continue;
       urls.push(parsed.toString());
     } catch { /* Ignore malformed and non-image assets. */ }
   }
   return [...new Set(urls)].slice(0, 10);
+}
+
+function sourceTitleMatchesProduct(productName: string, sourceTitle: string): boolean {
+  const stop = new Set(["dji", "the", "for", "with", "and", "series", "buy", "official", "store"]);
+  const tokens = productName.toLowerCase().match(/[a-z0-9]+/g)?.filter((token) => !stop.has(token)) || [];
+  const title = new Set(sourceTitle.toLowerCase().match(/[a-z0-9]+/g) || []);
+  if (!tokens.length) return false;
+  const required = Math.min(3, Math.max(2, Math.ceil(tokens.length * 0.5)));
+  return tokens.filter((token) => title.has(token)).length >= required;
 }
 
 function json(body: unknown, status = 200) {
@@ -284,7 +301,7 @@ Deno.serve(async (req: Request) => {
       const imageResponse = await fetch(sourceUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
-          "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+          "Accept": "image/webp,image/png,image/jpeg,*/*;q=0.8",
           "Referer": sourcePageUrl || "https://app-store.dji.com/",
         },
       });
@@ -296,7 +313,7 @@ Deno.serve(async (req: Request) => {
         throw error;
       }
       contentType = (imageResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
-      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+      if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(contentType)) {
         const error = new Error("Unsupported image content type: " + contentType) as Error & { code?: string };
         error.code = "UNSUPPORTED_IMAGE_CONTENT_TYPE";
         throw error;
@@ -308,7 +325,7 @@ Deno.serve(async (req: Request) => {
         error.code = "IMAGE_SIZE_INVALID";
         throw error;
       }
-      const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+      const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : contentType === "image/avif" ? "avif" : "jpg";
       storagePath = "dji-products/" + product.slug + "/gallery-" + String(imageIndex).padStart(2, "0") + "." + ext;
 
       stage = "storage_upload";
@@ -638,7 +655,12 @@ Deno.serve(async (req: Request) => {
       const titleEnd = titleStart >= 0 ? html.indexOf("</title>", titleStart) : -1;
       const sourceTitle = titleEnd > titleStart
         ? html.slice(html.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
-        : product.name;
+        : "";
+      if (!sourceTitleMatchesProduct(product.name, sourceTitle)) {
+        const error = new Error("DJI source page title does not match the requested product: " + sourceTitle) as Error & { code?: string };
+        error.code = "DJI_SOURCE_PRODUCT_MISMATCH";
+        throw error;
+      }
       const sourceImages = extractDjiImageUrls(html);
       if (!sourceImages.length) {
         const error = new Error("No DJI CDN product images were found in the official product page HTML.") as Error & { code?: string };
