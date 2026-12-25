@@ -274,7 +274,18 @@ Deno.serve(async (req: Request) => {
       { p_limit: 1 },
     );
     if (claimError) return json({ error: "Unable to claim automatic repair task", detail: errorInfo(claimError) }, 500);
-    if (!claimedJobs?.length) return json({ ok: true, processed: 0, message: "No queued repair jobs." });
+    if (!claimedJobs?.length) {
+      const { data: activeBatches } = await supabase.from("dji_import_batches")
+        .select("id,request_payload").eq("status", "running").limit(50);
+      for (const batch of activeBatches || []) {
+        if (asText((batch.request_payload as Record<string, unknown> | null)?.action) === "auto_repair") {
+          try { await updateBatchSummary(String(batch.id)); } catch (error) {
+            console.error("Unable to reconcile automatic repair batch", batch.id, errorInfo(error));
+          }
+        }
+      }
+      return json({ ok: true, processed: 0, message: "No queued repair jobs." });
+    }
     workerJob = claimedJobs[0] as Record<string, unknown>;
     action = "import";
     body.product_ids = [String(workerJob.product_id)];
