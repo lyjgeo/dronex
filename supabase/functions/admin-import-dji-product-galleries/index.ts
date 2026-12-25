@@ -242,8 +242,7 @@ Deno.serve(async (req: Request) => {
         ? latestStatus === "completed"
         : imageCount > 0;
       const downloadStatus = downloaded ? "downloaded"
-        : latestStatus === "partial" ? "partial"
-        : latestStatus === "failed" ? "failed"
+        : latestStatus === "partial" || latestStatus === "failed" ? "failed"
         : latestStatus === "running" ? "downloading"
         : "not_downloaded";
       return {
@@ -375,10 +374,10 @@ Deno.serve(async (req: Request) => {
       .from("dji_import_items").select("status").eq("batch_id", batchId);
     if (error) throw error;
     const completed = (items || []).filter((item) => item.status === "completed").length;
-    const partial = (items || []).filter((item) => item.status === "partial").length;
-    const failed = (items || []).filter((item) => item.status === "failed").length;
+    const failed = (items || []).filter((item) => item.status === "failed" || item.status === "partial").length;
+    const partial = 0;
     const total = (items || []).length;
-    const status = failed === total ? "failed" : failed > 0 || partial > 0 ? "partial" : "completed";
+    const status = failed > 0 ? "failed" : "completed";
     const summary = { total_products: total, completed, partial, failed };
     const { error: updateError } = await supabase.from("dji_import_batches").update({
       status, total_products: total, completed_products: completed,
@@ -418,7 +417,7 @@ Deno.serve(async (req: Request) => {
     const alreadyUploaded = [...latestByIndex.values()].filter((log) => log.status === "uploaded").length;
     await supabase.from("dji_import_items").update({
       status: "running", stage: "image_processing",
-      uploaded_count: alreadyUploaded, failed_count: failedLogs.length,
+      uploaded_count: alreadyUploaded, failed_count: 0,
     }).eq("id", item.id);
     for (const log of failedLogs) {
       retryResults.push(await processImage(
@@ -426,7 +425,7 @@ Deno.serve(async (req: Request) => {
         Number(log.attempt_no || 1) + 1, String(item.source_url || "https://app-store.dji.com/"),
       ));
       const currentUploaded = alreadyUploaded + retryResults.filter((result) => result.status === "uploaded").length;
-      const currentFailed = failedLogs.length - retryResults.filter((result) => result.status === "uploaded").length;
+      const currentFailed = retryResults.filter((result) => result.status === "failed").length;
       await supabase.from("dji_import_items").update({
         status: "running", stage: "image_processing",
         uploaded_count: currentUploaded, failed_count: currentFailed,
@@ -444,11 +443,11 @@ Deno.serve(async (req: Request) => {
     }
     const uploaded = [...latest.values()].filter((log) => log.status === "uploaded").length;
     const failed = Math.max(0, Number(item.source_image_count || 0) - uploaded);
-    const status = uploaded > 0 ? (failed === 0 ? "completed" : "partial") : "failed";
+    const status = failed === 0 ? "completed" : "failed";
     const { error: updateError } = await supabase.from("dji_import_items").update({
       uploaded_count: uploaded, failed_count: failed, status,
       stage: failed ? "image_processing" : "completed",
-      error_code: failed ? "IMAGE_IMPORT_PARTIAL_FAILURE" : null,
+      error_code: failed ? "IMAGE_IMPORT_FAILED" : null,
       error_message: failed ? failed + " image(s) failed. See per-image attempt logs." : null,
       finished_at: new Date().toISOString(),
     }).eq("id", item.id);
@@ -508,10 +507,13 @@ Deno.serve(async (req: Request) => {
       }
       const uploaded = [...latestByIndex.values()].filter((log) => log.status === "uploaded").length;
       const failed = Math.max(0, Number(item.source_image_count || 0) - uploaded);
-      const status = uploaded > 0 ? (failed === 0 ? "completed" : "partial") : "failed";
+      const status = failed === 0 ? "completed" : "failed";
       await supabase.from("dji_import_items").update({
         uploaded_count: uploaded, failed_count: failed, status,
         stage: failed ? "image_processing" : "completed",
+        error_code: failed ? "IMAGE_IMPORT_FAILED" : null,
+        error_message: failed ? failed + " image(s) failed. See per-image attempt logs." : null,
+        error_detail: failed ? { remaining_failed_images: [...latestByIndex.values()].filter((log) => log.status === "failed") } : {},
         finished_at: new Date().toISOString(),
       }).eq("id", item.id);
     }
@@ -663,12 +665,12 @@ Deno.serve(async (req: Request) => {
 
       const uploaded = imageResults.filter((image) => image.status === "uploaded").length;
       const failed = imageResults.length - uploaded;
-      const status = uploaded > 0 ? (failed === 0 ? "completed" : "partial") : "failed";
+      const status = failed === 0 ? "completed" : "failed";
       await supabase.from("dji_import_items").update({
         status, stage: failed ? "image_processing" : "completed",
         source_title: sourceTitle, source_image_count: sourceImages.length,
         uploaded_count: uploaded, failed_count: failed,
-        error_code: failed ? "IMAGE_IMPORT_PARTIAL_FAILURE" : null,
+        error_code: failed ? "IMAGE_IMPORT_FAILED" : null,
         error_message: failed ? failed + " image(s) failed. See per-image attempt logs." : null,
         error_detail: failed ? { failed_images: imageResults.filter((image) => image.status === "failed") } : {},
         finished_at: new Date().toISOString(),
