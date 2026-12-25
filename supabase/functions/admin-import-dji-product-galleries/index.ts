@@ -255,7 +255,7 @@ Deno.serve(async (req: Request) => {
         source_image_count: Number(latest?.source_image_count || 0),
         uploaded_count: Number(latest?.uploaded_count || 0),
         failed_count: Number(latest?.failed_count || 0),
-        error_code: latest?.error_code || null,
+        error_code: latest?.error_code === "IMAGE_IMPORT_PARTIAL_FAILURE" ? "IMAGE_IMPORT_FAILED" : latest?.error_code || null,
         error_message: latest?.error_message || null,
         can_retry_images: Boolean(latest && Number(latest.source_image_count || 0) > 0 && Number(latest.failed_count || 0) > 0),
       };
