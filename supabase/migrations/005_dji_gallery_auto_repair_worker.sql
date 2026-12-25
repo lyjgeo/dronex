@@ -47,7 +47,7 @@ begin
     );
   end if;
 end;
-$;
+$$;
 
 grant usage on schema cron to postgres;
 grant all privileges on all tables in schema cron to postgres;
@@ -174,4 +174,4 @@ begin
     $cron$
   );
 end;
-$;
+$$;
