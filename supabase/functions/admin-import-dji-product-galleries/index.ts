@@ -40,14 +40,38 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
   const agrasMatch = name.match(/\b(T100|T70P|T55|T50|T25P|T25)\b/i);
   if (agrasMatch) return ["https://ag.dji.com/" + agrasMatch[1].toLowerCase()];
   const explicitSourceUrls: Record<string, string[]> = {
+    "dji-acc-air-3-charging-hub": [
+      "https://store.dji.com/product/dji-air-3-battery-charging-hub",
+    ],
+    "dji-air-3s-aircraft-propellers": [
+      "https://store.dji.com/product/dji-air-3-low-noise-propellers",
+    ],
+    "dji-air-3s-nd-filter-set-nd8-32-128": [
+      "https://store.dji.com/sg/product/dji-air-3s-nd-filters-set",
+    ],
+    "dji-acc-air-3s-rc-n3-controller": [
+      "https://store.dji.com/uk/product/dji-rc-n3-remote-controller",
+    ],
     "dji-acc-air-3s-battery": [
       "https://app-store.dji.com/uk/product/dji-air-3s-intelligent-flight-battery",
+    ],
+    "dji-al1-spotlight-matrice-4d": [
+      "https://store.dji.com/ca/product/dji-al1-spotlight",
+    ],
+    "dji-ap100-parachute": [
+      "https://enterprise.dji.com/ap100-parachute",
+    ],
+    "dji-as1-speaker-matrice-4d": [
+      "https://store.dji.com/ch/product/dji-as1-speaker",
     ],
     "dji-acc-avata-2-battery": [
       "https://app-store.dji.com/product/dji-avata-2-intelligent-flight-battery",
     ],
     "dji-avata-2-nd-filter-set-nd8-16-32": [
       "https://app-store.dji.com/product/dji-avata-2-nd-filters-set-8-32",
+    ],
+    "dji-acc-avata-2-charging-hub": [
+      "https://store.dji.com/product/dji-avata-2-two-way-charging-hub",
     ],
     "dji-avata-360": [
       "https://store.dji.com/ca/product/dji-avata-360",
@@ -57,6 +81,15 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
     ],
     "dji-avata-360-intelligent-flight-battery": [
       "https://store.dji.com/ca/product/dji-avata-360-intelligent-flight-battery",
+    ],
+    "dji-bs100-intelligent-battery-station": [
+      "https://store.dji.com/uk/product/bs100-intelligent-battery-station",
+    ],
+    "dji-bs30-intelligent-battery-station": [
+      "https://store.dji.com/no/product/matrice-30-intelligent-battery-station",
+    ],
+    "dji-bs65-intelligent-battery-station": [
+      "https://store.dji.com/product/bs65-intelligent-battery-station",
     ],
   };
   if (explicitSourceUrls[slug]) return explicitSourceUrls[slug];
@@ -98,7 +131,13 @@ function extractDjiImageUrls(html: string): string[] {
   return [...new Set(urls)].slice(0, 10);
 }
 
-function sourceTitleMatchesProduct(productName: string, sourceTitle: string): boolean {
+function sourceTitleMatchesProduct(productName: string, sourceTitle: string, productSlug = ""): boolean {
+  const exactTitleAliases: Record<string, string[]> = {
+    "dji-al1-spotlight-matrice-4d": ["dji al1 spotlight"],
+    "dji-as1-speaker-matrice-4d": ["dji as1 speaker"],
+  };
+  const normalizedTitle = sourceTitle.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if ((exactTitleAliases[productSlug] || []).includes(normalizedTitle)) return true;
   const stop = new Set(["dji", "the", "for", "with", "and", "series", "buy", "official", "store"]);
   const tokens = productName.toLowerCase().match(/[a-z0-9]+/g)?.filter((token) => !stop.has(token)) || [];
   const title = new Set(sourceTitle.toLowerCase().match(/[a-z0-9]+/g) || []);
@@ -675,7 +714,7 @@ Deno.serve(async (req: Request) => {
           ? candidateHtml.slice(candidateHtml.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
           : "";
         sourceAttempts.push({ url: candidate, status: response.status, title: candidateTitle });
-        if (!sourceTitleMatchesProduct(product.name, candidateTitle)) continue;
+        if (!sourceTitleMatchesProduct(product.name, candidateTitle, product.slug)) continue;
         sourceUrl = candidate;
         html = candidateHtml;
         sourceTitle = candidateTitle;
