@@ -317,9 +317,15 @@ async function runOfficialSitemapWorker(supabase: any): Promise<Record<string, u
     .from("dji_official_sitemap_jobs").select("sitemap_url").limit(1);
   if (jobsReadError) return { ok: false, error: "Sitemap index migration 006 is not installed.", detail: errorInfo(jobsReadError) };
 
+  const staleLease = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  await supabase.from("dji_official_sitemap_jobs").update({
+    status: "failed", started_at: null, finished_at: new Date().toISOString(),
+    last_error: { code: "SITEMAP_WORKER_LEASE_EXPIRED", message: "The sitemap worker lease expired after three attempts." },
+  }).eq("status", "running").gte("attempts", 3).lt("started_at", staleLease);
   await supabase.from("dji_official_sitemap_jobs").update({
     status: "queued", started_at: null,
-  }).eq("status", "running").lt("started_at", new Date(Date.now() - 10 * 60 * 1000).toISOString());
+    last_error: { code: "SITEMAP_WORKER_LEASE_EXPIRED", message: "The interrupted sitemap job was returned to the queue." },
+  }).eq("status", "running").lt("attempts", 3).lt("started_at", staleLease);
 
   if (!existingJobs?.length) {
     const discoveredSitemaps = new Set<string>(["https://www.dji.com/sitemap.xml"]);
