@@ -1383,8 +1383,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const handle = String(product.slug || "").trim();
-    const sourceCandidates = regionalSourceCandidates(productSourceCandidates({ name: product.name, slug: handle }));
+    const directSourceCandidates = productSourceCandidates({ name: product.name, slug: handle });
+    const regionalCandidates = regionalSourceCandidates(directSourceCandidates);
+    let sourceCandidates = [...regionalCandidates];
     let sourceUrl = sourceCandidates[0] || "";
+    let sourceDiscovery: Record<string, unknown> = {};
     let item: Record<string, unknown> | null = null;
     let itemInsertError: unknown = null;
     if (workerJob) {
@@ -1413,53 +1416,76 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
-      if (!handle || !sourceCandidates.length) throw new Error("No official DJI source URL candidates could be constructed.");
+      if (!handle) throw new Error("Product slug is missing; official source discovery cannot run.");
+      const [indexedCandidates, directoryDiscovery] = await Promise.all([
+        findIndexedOfficialUrls(supabase, { name: product.name, slug: handle }),
+        discoverOfficialDirectoryCandidates({ name: product.name, slug: handle }),
+      ]);
+      const preferredDirect = directSourceCandidates.length === 1 ? directSourceCandidates : [];
+      const fallbackDirect = directSourceCandidates.length > 1 ? directSourceCandidates : [];
+      sourceCandidates = [...new Set([
+        ...preferredDirect,
+        ...indexedCandidates,
+        ...directoryDiscovery.urls,
+        ...fallbackDirect,
+        ...regionalCandidates,
+      ])].slice(0, 32);
+      sourceDiscovery = {
+        method: "official_sitemap_index+official_directory_search+known_url_fallback",
+        indexed_candidate_count: indexedCandidates.length,
+        directory_candidate_count: directoryDiscovery.urls.length,
+        directory_attempts: directoryDiscovery.attempts,
+        candidate_count: sourceCandidates.length,
+      };
+      if (!sourceCandidates.length) throw new Error("No official DJI source candidates were discovered.");
       const sourceAttempts: Array<{ url: string; final_url?: string; status: number | string; title?: string; canonical_url?: string; html_bytes?: number; error?: JsonObject }> = [];
       let html = "";
       let sourceTitle = "";
       let matchedSource = false;
-      for (const candidate of sourceCandidates) {
-        let response: Response;
-        try {
-          response = await fetch(candidate, {
-            headers: {
-              "Accept": "text/html,application/xhtml+xml",
-              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
-            },
-            redirect: "follow",
-            signal: AbortSignal.timeout(5000),
-          });
-        } catch (error) {
-          sourceAttempts.push({ url: candidate, status: "FETCH_ERROR", error: errorInfo(error) });
-          continue;
+      for (let offset = 0; offset < sourceCandidates.length && !matchedSource; offset += 4) {
+        const batch = sourceCandidates.slice(offset, offset + 4);
+        const fetched = await Promise.all(batch.map(async (candidate) => {
+          try {
+            const response = await fetch(candidate, {
+              headers: {
+                "Accept": "text/html,application/xhtml+xml",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+              },
+              redirect: "follow",
+              signal: AbortSignal.timeout(6500),
+            });
+            if (!response.ok) return { candidate, attempt: { url: candidate, final_url: response.url, status: response.status } as Record<string, unknown> };
+            const candidateHtml = await response.text();
+            const titleStart = candidateHtml.toLowerCase().indexOf("<title");
+            const titleEnd = titleStart >= 0 ? candidateHtml.indexOf("</title>", titleStart) : -1;
+            const candidateTitle = titleEnd > titleStart
+              ? decodeHtmlText(candidateHtml.slice(candidateHtml.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim())
+              : "";
+            const canonicalMatch = candidateHtml.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
+              || candidateHtml.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']canonical["']/i);
+            const attempt = {
+              url: candidate, final_url: response.url, status: response.status, title: candidateTitle,
+              canonical_url: canonicalMatch?.[1] || "",
+              html_bytes: new TextEncoder().encode(candidateHtml).length,
+            };
+            return { candidate, attempt, html: candidateHtml, title: candidateTitle, matched: sourceTitleMatchesProduct(product.name, candidateTitle, product.slug) };
+          } catch (error) {
+            return { candidate, attempt: { url: candidate, status: "FETCH_ERROR", error: errorInfo(error) } as Record<string, unknown> };
+          }
+        }));
+        for (const result of fetched) {
+          sourceAttempts.push(result.attempt as typeof sourceAttempts[number]);
+          if (!matchedSource && result.matched && result.html) {
+            try {
+              const finalHost = new URL(String(result.attempt.final_url || result.candidate)).hostname;
+              if (!isOfficialDjiHost(finalHost)) continue;
+            } catch { continue; }
+            sourceUrl = result.candidate;
+            html = result.html;
+            sourceTitle = result.title || "";
+            matchedSource = true;
+          }
         }
-        if (!response.ok) {
-          sourceAttempts.push({ url: candidate, final_url: response.url, status: response.status });
-          continue;
-        }
-        const candidateHtml = await response.text();
-        const titleStart = candidateHtml.toLowerCase().indexOf("<title");
-        const titleEnd = titleStart >= 0 ? candidateHtml.indexOf("</title>", titleStart) : -1;
-        const candidateTitle = titleEnd > titleStart
-          ? candidateHtml.slice(candidateHtml.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
-          : "";
-        const canonicalMatch = candidateHtml.match(/<link\\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
-          || candidateHtml.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*rel=["']canonical["']/i);
-        const canonicalUrl = canonicalMatch?.[1] || "";
-        sourceAttempts.push({
-          url: candidate,
-          final_url: response.url,
-          status: response.status,
-          title: candidateTitle,
-          canonical_url: canonicalUrl,
-          html_bytes: new TextEncoder().encode(candidateHtml).length,
-        });
-        if (!sourceTitleMatchesProduct(product.name, candidateTitle, product.slug)) continue;
-        sourceUrl = candidate;
-        html = candidateHtml;
-        sourceTitle = candidateTitle;
-        matchedSource = true;
-        break;
       }
       if (!matchedSource) {
         const mismatch = sourceAttempts.find((attempt) => typeof attempt.status === "number" && attempt.status >= 200 && attempt.status < 300 && attempt.title);
@@ -1538,7 +1564,7 @@ Deno.serve(async (req: Request) => {
       await supabase.from("dji_import_items").update({
         status: "failed", stage: "source_lookup",
         error_code: errorCode(info), error_message: asText(info.message),
-        error_detail: { ...info, source_candidates: sourceCandidates }, finished_at: new Date().toISOString(),
+        error_detail: { ...info, source_candidates: sourceCandidates, source_discovery: sourceDiscovery }, finished_at: new Date().toISOString(),
       }).eq("id", String(item.id));
       results.push({
         product_id: product.id, product: product.name, slug: product.slug,
