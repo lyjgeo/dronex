@@ -134,21 +134,6 @@ function extractDjiImageUrls(html: string): string[] {
   return [...new Set(urls)].slice(0, 10);
 }
 
-function sourceTitleMatchesProduct(productName: string, sourceTitle: string, productSlug = ""): boolean {
-  const exactTitleAliases: Record<string, string[]> = {
-    "dji-al1-spotlight-matrice-4d": ["dji al1 spotlight"],
-    "dji-as1-speaker-matrice-4d": ["dji as1 speaker"],
-  };
-  const normalizedTitle = sourceTitle.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  if ((exactTitleAliases[productSlug] || []).includes(normalizedTitle)) return true;
-  const stop = new Set(["dji", "the", "for", "with", "and", "series", "buy", "official", "store"]);
-  const tokens = productName.toLowerCase().match(/[a-z0-9]+/g)?.filter((token) => !stop.has(token)) || [];
-  const title = new Set(sourceTitle.toLowerCase().match(/[a-z0-9]+/g) || []);
-  if (!tokens.length) return false;
-  const required = Math.min(3, Math.max(2, Math.ceil(tokens.length * 0.5)));
-  return tokens.filter((token) => title.has(token)).length >= required;
-}
-
 function regionalSourceCandidates(candidates: string[]): string[] {
   const expanded = [...candidates];
   const regions = [
@@ -459,7 +444,7 @@ Deno.serve(async (req: Request) => {
   let authData: { user: { id: string } } | null = null;
 
   if (isWorkerRequest) {
-    if (action !== "auto_repair_worker") return json({ error: "Internal worker token cannot access this action." }, 403);
+    if (!["auto_repair_worker", "official_sitemap_worker", "source_discovery_test"].includes(action)) return json({ error: "Internal worker token cannot access this action." }, 403);
   } else {
     if (!bearerToken) return json({ error: "Unauthorized" }, 401);
     const { data, error: authError } = await supabase.auth.getUser(bearerToken);
@@ -518,6 +503,61 @@ Deno.serve(async (req: Request) => {
 
   const DJI_BRAND_ID = "5e2bc68a-cec0-4fae-854f-2360f30e7545";
   let workerJob: Record<string, unknown> | null = null;
+
+  if (action === "official_sitemap_worker") {
+    if (!isWorkerRequest) return json({ error: "Internal worker authentication required." }, 403);
+    return json(await runOfficialSitemapWorker(supabase));
+  }
+
+  if (action === "source_discovery_test") {
+    const ids = Array.isArray(body.product_ids) ? body.product_ids.map(String).slice(0, 5) : [];
+    if (!ids.length) return json({ error: "Provide one to five product_ids." }, 400);
+    const { data: products, error } = await supabase.from("products")
+      .select("id,name,slug").in("id", ids).eq("brand_id", DJI_BRAND_ID);
+    if (error) return json({ error: "Unable to load test products.", detail: errorInfo(error) }, 500);
+    const results = [];
+    for (const product of products || []) {
+      const indexed = await findIndexedOfficialUrls(supabase, { name: product.name, slug: product.slug });
+      const directory = await discoverOfficialDirectoryCandidates({ name: product.name, slug: product.slug });
+      const legacy = regionalSourceCandidates(productSourceCandidates({ name: product.name, slug: product.slug }));
+      const candidates = [...new Set([...indexed, ...directory.urls, ...legacy])].slice(0, 35);
+      const attempts = [];
+      let matched = null;
+      for (const candidate of candidates) {
+        try {
+          const response = await fetch(candidate, {
+            headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; DRONEXSourceDiscovery/1.0)" },
+            redirect: "follow",
+            signal: AbortSignal.timeout(6500),
+          });
+          if (!response.ok) {
+            attempts.push({ url: candidate, final_url: response.url, status: response.status });
+            continue;
+          }
+          const html = await response.text();
+          const titleStart = html.toLowerCase().indexOf("<title");
+          const titleEnd = titleStart >= 0 ? html.indexOf("</title>", titleStart) : -1;
+          const title = titleEnd > titleStart
+            ? decodeHtmlText(html.slice(html.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim())
+            : "";
+          attempts.push({ url: candidate, final_url: response.url, status: response.status, title, html_bytes: new TextEncoder().encode(html).length });
+          if (sourceTitleMatchesProduct(product.name, title, product.slug)) {
+            matched = { url: candidate, final_url: response.url, title, image_count: extractDjiImageUrls(html).length };
+            break;
+          }
+        } catch (error) {
+          attempts.push({ url: candidate, status: "FETCH_ERROR", error: errorInfo(error) });
+        }
+      }
+      results.push({
+        product_id: product.id, product: product.name, slug: product.slug,
+        sitemap_candidates: indexed.length, directory_candidates: directory.urls.length,
+        directory_attempts: directory.attempts, candidate_count: candidates.length,
+        matched_source: matched, attempts,
+      });
+    }
+    return json({ ok: true, discovery_only: true, results });
+  }
 
   if (action === "auto_repair_worker") {
     if (!isWorkerRequest) return json({ error: "Worker authentication required." }, 403);
