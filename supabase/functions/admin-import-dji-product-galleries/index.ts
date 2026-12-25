@@ -149,6 +149,28 @@ function sourceTitleMatchesProduct(productName: string, sourceTitle: string, pro
   return tokens.filter((token) => title.has(token)).length >= required;
 }
 
+function regionalSourceCandidates(candidates: string[]): string[] {
+  const expanded = [...candidates];
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate);
+      if (url.hostname === "store.dji.com" && /^\/product\//.test(url.pathname)) {
+        const regional = new URL(url.toString());
+        regional.pathname = "/uk" + url.pathname;
+        regional.searchParams.set("set_region", "GB");
+        expanded.push(regional.toString());
+      } else if (url.hostname === "app-store.dji.com" && /^(\/product\/|\/uk\/product\/)/.test(url.pathname)) {
+        const regional = new URL(url.toString());
+        regional.hostname = "store.dji.com";
+        if (regional.pathname.startsWith("/product/")) regional.pathname = "/uk" + regional.pathname;
+        regional.searchParams.set("set_region", "GB");
+        expanded.push(regional.toString());
+      }
+    } catch { /* Ignore malformed source candidates. */ }
+  }
+  return [...new Set(expanded)].slice(0, 5);
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -225,6 +247,118 @@ Deno.serve(async (req: Request) => {
   }
 
   const DJI_BRAND_ID = "5e2bc68a-cec0-4fae-854f-2360f30e7545";
+
+  if (action === "probe_sources") {
+    const productIds = Array.isArray(body.product_ids) ? [...new Set(body.product_ids)] : [];
+    if (!productIds.length || productIds.length > 20 || productIds.some((id) => typeof id !== "string")) {
+      return json({ error: "Provide between 1 and 20 DJI product IDs for source probing." }, 400);
+    }
+
+    const { data: products, error: productError } = await supabase
+      .from("products").select("id,name,slug,product_type")
+      .eq("brand_id", DJI_BRAND_ID).in("id", productIds);
+    if (productError) return json({ error: "Unable to load DJI products for source probing", detail: errorInfo(productError) }, 500);
+    if ((products || []).length !== productIds.length) {
+      return json({ error: "Some selected products are missing or are not DJI products." }, 400);
+    }
+
+    const { data: batch, error: batchError } = await supabase.from("dji_import_batches").insert({
+      requested_by: authData.user.id,
+      status: "running",
+      total_products: products.length,
+      request_payload: { action: "source_probe", product_ids: productIds, strategy: "existing_candidates_plus_uk_region" },
+      summary: { action: "source_probe", status: "running" },
+    }).select("id").single();
+    if (batchError || !batch) {
+      return json({ error: "Unable to create source probe audit record", detail: errorInfo(batchError) }, 500);
+    }
+
+    const results: Array<Record<string, unknown>> = [];
+    for (const product of products || []) {
+      const baseCandidates = productSourceCandidates({ name: product.name, slug: product.slug || "" });
+      const candidates = regionalSourceCandidates(baseCandidates);
+      const attempts: Array<Record<string, unknown>> = [];
+      let matchedSource: string | null = null;
+      let matchedTitle = "";
+      for (const candidate of candidates) {
+        try {
+          const response = await fetch(candidate, {
+            headers: {
+              "Accept": "text/html,application/xhtml+xml",
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+            },
+            redirect: "follow",
+          });
+          if (!response.ok) {
+            attempts.push({ url: candidate, final_url: response.url, status: response.status });
+            continue;
+          }
+          const html = await response.text();
+          const titleStart = html.toLowerCase().indexOf("<title");
+          const titleEnd = titleStart >= 0 ? html.indexOf("</title>", titleStart) : -1;
+          const title = titleEnd > titleStart
+            ? html.slice(html.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
+            : "";
+          const canonicalMatch = html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
+            || html.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']canonical["']/i);
+          const canonicalUrl = canonicalMatch?.[1] || "";
+          const matches = sourceTitleMatchesProduct(product.name, title, product.slug || "");
+          attempts.push({
+            url: candidate,
+            final_url: response.url,
+            status: response.status,
+            title,
+            canonical_url: canonicalUrl,
+            html_bytes: new TextEncoder().encode(html).length,
+            matches_product: matches,
+          });
+          if (matches) {
+            matchedSource = candidate;
+            matchedTitle = title;
+            break;
+          }
+        } catch (error) {
+          attempts.push({ url: candidate, status: "FETCH_ERROR", error: errorInfo(error) });
+        }
+      }
+      const homepageRedirect = attempts.some((attempt) =>
+        typeof attempt.final_url === "string"
+        && /(^|\.)us\.store\.dji\.com$/i.test(new URL(String(attempt.final_url)).hostname)
+        && new URL(String(attempt.final_url)).pathname === "/"
+      );
+      results.push({
+        product_id: product.id,
+        product_name: product.name,
+        product_slug: product.slug,
+        status: matchedSource ? "matched" : "unmatched",
+        recommended_source_url: matchedSource,
+        source_title: matchedTitle || null,
+        failure_reason: matchedSource ? null : homepageRedirect ? "REGION_REDIRECT_TO_US_HOME" : attempts.some((attempt) => attempt.status === 404) ? "OFFICIAL_PAGE_404_OR_NOT_FOUND" : "NO_VERIFIED_PRODUCT_PAGE",
+        attempts,
+      });
+    }
+
+    const matched = results.filter((result) => result.status === "matched").length;
+    const summary = {
+      action: "source_probe",
+      strategy: "existing_candidates_plus_uk_region",
+      matched,
+      unmatched: results.length - matched,
+      results,
+    };
+    const { error: updateBatchError } = await supabase.from("dji_import_batches").update({
+      status: "completed",
+      completed_products: products.length,
+      partial_products: 0,
+      failed_products: 0,
+      summary,
+      finished_at: new Date().toISOString(),
+    }).eq("id", batch.id);
+    if (updateBatchError) {
+      return json({ error: "Source probing completed but audit record update failed", detail: errorInfo(updateBatchError), batch_id: batch.id, results }, 500);
+    }
+    return json({ batch_id: batch.id, total_products: results.length, matched, unmatched: results.length - matched, results });
+  }
 
   if (action === "set_publication_bulk") {
     const productIds = Array.isArray(body.product_ids) ? [...new Set(body.product_ids)] : [];
