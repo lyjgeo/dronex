@@ -697,6 +697,7 @@ Deno.serve(async (req: Request) => {
           "Accept": "image/webp,image/png,image/jpeg,*/*;q=0.8",
           "Referer": sourcePageUrl || "https://app-store.dji.com/",
         },
+        signal: AbortSignal.timeout(6000),
       });
       httpStatus = imageResponse.status;
       if (!imageResponse.ok) {
@@ -1071,6 +1072,7 @@ Deno.serve(async (req: Request) => {
               "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
             },
             redirect: "follow",
+            signal: AbortSignal.timeout(5000),
           });
         } catch (error) {
           sourceAttempts.push({ url: candidate, status: "FETCH_ERROR", error: errorInfo(error) });
@@ -1143,16 +1145,10 @@ Deno.serve(async (req: Request) => {
         if (previous?.status === "uploaded" && previous.source_url === sourceImage) {
           imageResults.push({ image: imageIndex, status: "uploaded", skipped: true });
         } else {
-          let attemptNo = Number(previous?.attempt_no || 0) + 1;
-          let imageResult = await processImage(String(item.id), {
+          const attemptNo = Number(previous?.attempt_no || 0) + 1;
+          const imageResult = await processImage(String(item.id), {
             id: product.id, name: product.name, slug: product.slug,
           }, imageIndex, sourceImage, attemptNo, sourceUrl);
-          if (imageResult.status === "failed" && attemptNo < 2) {
-            attemptNo += 1;
-            imageResult = await processImage(String(item.id), {
-              id: product.id, name: product.name, slug: product.slug,
-            }, imageIndex, sourceImage, attemptNo, sourceUrl);
-          }
           imageResults.push(imageResult);
         }
         const uploadedSoFar = imageResults.filter((image) => image.status === "uploaded").length;
