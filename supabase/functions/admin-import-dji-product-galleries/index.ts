@@ -204,6 +204,7 @@ function sourceTitleMatchesProduct(productName: string, sourceTitle: string, pro
   const exactTitleAliases: Record<string, string[]> = {
     "dji-al1-spotlight-matrice-4d": ["dji al1 spotlight"],
     "dji-as1-speaker-matrice-4d": ["dji as1 speaker"],
+    "dji-csm-radar-matrice-350": ["dji csm radar", "csm radar"],
   };
   const normalizedTitle = sourceTitle.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   if ((exactTitleAliases[productSlug] || []).includes(normalizedTitle)) return true;
@@ -277,15 +278,29 @@ async function discoverOfficialDirectoryCandidates(product: { name: string; slug
 }
 
 async function findIndexedOfficialUrls(supabase: any, product: { name: string; slug: string }): Promise<string[]> {
-  const tokens = sourceIdentityTokens(product.slug.replace(/^dji-/, "").replace(/-/g, " "));
-  const searchTokens = [...new Set([
-    ...tokens.filter((token) => (/\d/.test(token) && token.length > 1) || ["csm", "rtk", "psdk", "ag"].includes(token)),
-    tokens.slice(0, 4).join("-"),
-  ])].filter(Boolean).slice(0, 4);
+  const parts = product.slug.toLowerCase().replace(/^dji-/, "").split("-").filter(Boolean);
+  const phrases = new Set<string>();
+  if (parts.length) phrases.add(parts.join("-"));
+  // Search contiguous model/name fragments first. This prioritizes exact model identifiers
+  // before broad tokens such as "rtk", "350", or "ag".
+  for (let size = Math.min(5, parts.length); size >= 2; size--) {
+    for (let start = 0; start + size <= parts.length; start++) {
+      const phrase = parts.slice(start, start + size).join("-");
+      if (phrase.length >= 5) phrases.add(phrase);
+    }
+  }
+  const modelTokens = parts.filter((token) =>
+    (/\d/.test(token) && token.length > 1) || ["csm", "rtk", "psdk", "ag"].includes(token)
+  );
+  const searchTerms = [
+    ...phrases,
+    ...modelTokens,
+  ].slice(0, 24);
+
   const found: string[] = [];
-  for (const token of searchTokens) {
+  for (const term of searchTerms) {
     const { data, error } = await supabase.from("dji_official_source_index")
-      .select("url,path").ilike("path", "%" + token + "%").limit(80);
+      .select("url,path").ilike("path", "%" + term + "%").limit(100);
     if (error) {
       if (String(error.code || "") === "42P01") return [];
       console.error("DJI official source index lookup failed", errorInfo(error));
@@ -295,12 +310,15 @@ async function findIndexedOfficialUrls(supabase: any, product: { name: string; s
       const url = String(row.url || "");
       try {
         const parsed = new URL(url);
+        const path = parsed.pathname.toLowerCase();
         if (parsed.protocol === "https:" && isOfficialDjiHost(parsed.hostname)
-          && !/\/(?:specs?|faq|downloads?|support|news|blog|videos?|tutorials?)(?:\/|$)/i.test(parsed.pathname)) found.push(url);
+          && !/(?:^|\/)(?:specs?|faq|downloads?|support|news|newsroom|blog|videos?|tutorials?|media|whitepaper|ecosystem|story|stories|solutions|case-studies)(?:\/|$)/i.test(path)) {
+          found.push(url);
+        }
       } catch { /* Ignore invalid indexed URLs. */ }
     }
   }
-  return [...new Set(found)].slice(0, 40);
+  return [...new Set(found)].slice(0, 120);
 }
 
 async function runOfficialSitemapWorker(supabase: any): Promise<Record<string, unknown>> {
