@@ -41,6 +41,7 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
   if (agrasMatch) return ["https://ag.dji.com/" + agrasMatch[1].toLowerCase()];
   const explicitAliases: Record<string, string> = {
     "dji-air-3s-65w-car-charger": "dji-65w-car-charger",
+    "dji-acc-65w-portable-charger": "dji-65w-portable-charger",
   };
   const slugs = [explicitAliases[slug] || slug];
   if (!explicitAliases[slug] && slug.startsWith("dji-acc-")) slugs.push(slug.replace(/^dji-acc-/, "dji-"));
@@ -621,10 +622,11 @@ Deno.serve(async (req: Request) => {
 
     try {
       if (!handle || !sourceCandidates.length) throw new Error("No official DJI source URL candidates could be constructed.");
-      const sourceAttempts: Array<{ url: string; status: number | string }> = [];
-      let sourceResponse: Response | null = null;
+      const sourceAttempts: Array<{ url: string; status: number | string; title?: string }> = [];
+      let html = "";
+      let sourceTitle = "";
+      let matchedSource = false;
       for (const candidate of sourceCandidates) {
-        sourceUrl = candidate;
         const response = await fetch(candidate, {
           headers: {
             "Accept": "text/html,application/xhtml+xml",
@@ -632,33 +634,40 @@ Deno.serve(async (req: Request) => {
           },
           redirect: "follow",
         });
-        sourceAttempts.push({ url: candidate, status: response.status });
-        if (response.ok) { sourceResponse = response; break; }
-        if (![403, 404, 410].includes(response.status)) {
-          const error = new Error("DJI official product page returned HTTP " + response.status) as Error & { status?: number; code?: string; details?: unknown };
-          error.status = response.status;
-          error.code = "DJI_SOURCE_HTTP_ERROR";
-          error.details = { source_attempts: sourceAttempts };
-          throw error;
+        if (!response.ok) {
+          sourceAttempts.push({ url: candidate, status: response.status });
+          if (![403, 404, 410].includes(response.status)) {
+            const error = new Error("DJI official product page returned HTTP " + response.status) as Error & { status?: number; code?: string; details?: unknown };
+            error.status = response.status;
+            error.code = "DJI_SOURCE_HTTP_ERROR";
+            error.details = { source_attempts: sourceAttempts };
+            throw error;
+          }
+          continue;
         }
+        const candidateHtml = await response.text();
+        const titleStart = candidateHtml.toLowerCase().indexOf("<title");
+        const titleEnd = titleStart >= 0 ? candidateHtml.indexOf("</title>", titleStart) : -1;
+        const candidateTitle = titleEnd > titleStart
+          ? candidateHtml.slice(candidateHtml.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
+          : "";
+        sourceAttempts.push({ url: candidate, status: response.status, title: candidateTitle });
+        if (!sourceTitleMatchesProduct(product.name, candidateTitle)) continue;
+        sourceUrl = candidate;
+        html = candidateHtml;
+        sourceTitle = candidateTitle;
+        matchedSource = true;
+        break;
       }
-      if (!sourceResponse) {
+      if (!matchedSource) {
+        const mismatch = sourceAttempts.find((attempt) => typeof attempt.status === "number" && attempt.status >= 200 && attempt.status < 300 && attempt.title);
         const last = sourceAttempts[sourceAttempts.length - 1];
-        const error = new Error("No matching DJI official product page was found. Tried " + sourceAttempts.length + " official URL(s).") as Error & { status?: number; code?: string; details?: unknown };
+        const error = new Error(mismatch
+          ? "DJI candidates returned pages for other products; no matching product title found. Attempts: " + JSON.stringify(sourceAttempts)
+          : "No matching DJI official product page was found. Tried " + sourceAttempts.length + " official URL(s).") as Error & { status?: number; code?: string; details?: unknown };
         error.status = typeof last?.status === "number" ? last.status : 404;
-        error.code = "DJI_SOURCE_PAGE_NOT_FOUND";
+        error.code = mismatch ? "DJI_SOURCE_PRODUCT_MISMATCH" : "DJI_SOURCE_PAGE_NOT_FOUND";
         error.details = { source_attempts: sourceAttempts };
-        throw error;
-      }
-      const html = await sourceResponse.text();
-      const titleStart = html.toLowerCase().indexOf("<title");
-      const titleEnd = titleStart >= 0 ? html.indexOf("</title>", titleStart) : -1;
-      const sourceTitle = titleEnd > titleStart
-        ? html.slice(html.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
-        : "";
-      if (!sourceTitleMatchesProduct(product.name, sourceTitle)) {
-        const error = new Error("DJI source page title does not match the requested product: " + sourceTitle) as Error & { code?: string };
-        error.code = "DJI_SOURCE_PRODUCT_MISMATCH";
         throw error;
       }
       const sourceImages = extractDjiImageUrls(html);
