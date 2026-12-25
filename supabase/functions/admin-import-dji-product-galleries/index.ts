@@ -201,6 +201,15 @@ function sourceIdentityTokens(productName: string): string[] {
 }
 
 function sourceTitleMatchesProduct(productName: string, sourceTitle: string, productSlug = ""): boolean {
+  // Do not confuse an aircraft/device with an accessory bundle, care plan, or renewed offer
+  // whose title happens to repeat the device model.
+  const normalizedProductName = productName.toLowerCase();
+  const normalizedSourceTitle = sourceTitle.toLowerCase();
+  if (!/\\bcare\\b/.test(normalizedProductName) && /\\bcare\\b/.test(normalizedSourceTitle)) return false;
+  if (!/\\bcombo\\b/.test(normalizedProductName) && /\\bcombo\\b/.test(normalizedSourceTitle)) return false;
+  if (!/\\b(refurbished|renewed)\\b/.test(normalizedProductName) && /\\b(refurbished|renewed)\\b/.test(normalizedSourceTitle)) return false;
+  if (!/\\bworry[- ]free\\b/.test(normalizedProductName) && /\\bworry[- ]free\\b/.test(normalizedSourceTitle)) return false;
+
   const exactTitleAliases: Record<string, string[]> = {
     "dji-al1-spotlight-matrice-4d": ["dji al1 spotlight"],
     "dji-as1-speaker-matrice-4d": ["dji as1 speaker"],
