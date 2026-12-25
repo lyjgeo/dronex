@@ -284,7 +284,24 @@ Deno.serve(async (req: Request) => {
           }
         }
       }
-      return json({ ok: true, processed: 0, message: "No queued repair jobs." });
+      const { data: remainingBatches } = await supabase.from("dji_import_batches")
+        .select("id,request_payload").eq("status", "running").limit(50);
+      const hasActiveRepair = (remainingBatches || []).some((batch) =>
+        asText((batch.request_payload as Record<string, unknown> | null)?.action) === "auto_repair"
+      );
+      if (!hasActiveRepair) {
+        const { data: ownerBatch } = await supabase.from("dji_import_batches")
+          .select("requested_by").order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (ownerBatch?.requested_by) {
+          authData = { user: { id: String(ownerBatch.requested_by) } };
+          action = "auto_repair_start";
+          body.force = false;
+        } else {
+          return json({ ok: true, processed: 0, message: "No failed products are available for automatic repair." });
+        }
+      } else {
+        return json({ ok: true, processed: 0, message: "Repair jobs are queued or running." });
+      }
     }
     workerJob = claimedJobs[0] as Record<string, unknown>;
     action = "import";
@@ -327,7 +344,7 @@ Deno.serve(async (req: Request) => {
     const previousItems: Array<Record<string, unknown>> = [];
     for (let offset = 0; offset < 5000; offset += 1000) {
       const { data: page, error: previousError } = await supabase
-        .from("dji_import_items").select("product_id,status,created_at")
+        .from("dji_import_items").select("product_id,status,created_at,finished_at")
         .not("product_id", "is", null).order("created_at", { ascending: false })
         .range(offset, offset + 999);
       if (previousError) return json({ error: "Unable to scan previous DJI import results", detail: errorInfo(previousError) }, 500);
@@ -340,9 +357,33 @@ Deno.serve(async (req: Request) => {
       const id = String(item.product_id || "");
       if (id && !latestByProduct.has(id)) latestByProduct.set(id, item);
     }
+
+    const repairHistory: Array<Record<string, unknown>> = [];
+    for (let offset = 0; offset < 5000; offset += 1000) {
+      const { data: page, error: historyError } = await supabase
+        .from("dji_gallery_repair_jobs").select("product_id,status,created_at,finished_at")
+        .order("created_at", { ascending: false }).range(offset, offset + 999);
+      if (historyError) return json({ error: "Unable to inspect previous automatic repair attempts", detail: errorInfo(historyError) }, 500);
+      repairHistory.push(...(page || []));
+      if (!page || page.length < 1000) break;
+    }
+    const latestRepairByProduct = new Map<string, Record<string, unknown>>();
+    for (const job of repairHistory) {
+      const id = String(job.product_id || "");
+      if (id && !latestRepairByProduct.has(id)) latestRepairByProduct.set(id, job);
+    }
+
+    const forceRepair = body.force === true;
     const failedProducts = (products || []).filter((product) => {
-      const latest = latestByProduct.get(String(product.id));
-      return latest && ["failed", "partial"].includes(String(latest.status));
+      const id = String(product.id);
+      const latest = latestByProduct.get(id);
+      if (!latest || !["failed", "partial"].includes(String(latest.status))) return false;
+      if (forceRepair) return true;
+      const previousRepair = latestRepairByProduct.get(id);
+      if (!previousRepair) return true;
+      const failureAt = Date.parse(String(latest.finished_at || latest.created_at || "")) || 0;
+      const repairedAt = Date.parse(String(previousRepair.finished_at || previousRepair.created_at || "")) || 0;
+      return failureAt > repairedAt;
     });
     if (!failedProducts.length) {
       return json({ ok: true, total_products: 0, product_ids: [], message: "No failed DJI products need automatic repair." });
