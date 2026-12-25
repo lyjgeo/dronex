@@ -305,13 +305,19 @@ Deno.serve(async (req: Request) => {
       .eq("brand_id", DJI_BRAND_ID).eq("product_type", "standard")
       .order("name", { ascending: true }).limit(500);
     if (productsError) return json({ error: "Unable to scan DJI products", detail: errorInfo(productsError) }, 500);
-    const { data: previousItems, error: previousError } = await supabase
-      .from("dji_import_items").select("product_id,status,created_at")
-      .not("product_id", "is", null).order("created_at", { ascending: false }).limit(5000);
-    if (previousError) return json({ error: "Unable to scan previous DJI import results", detail: errorInfo(previousError) }, 500);
+    const previousItems: Array<Record<string, unknown>> = [];
+    for (let offset = 0; offset < 5000; offset += 1000) {
+      const { data: page, error: previousError } = await supabase
+        .from("dji_import_items").select("product_id,status,created_at")
+        .not("product_id", "is", null).order("created_at", { ascending: false })
+        .range(offset, offset + 999);
+      if (previousError) return json({ error: "Unable to scan previous DJI import results", detail: errorInfo(previousError) }, 500);
+      previousItems.push(...(page || []));
+      if (!page || page.length < 1000) break;
+    }
 
     const latestByProduct = new Map<string, Record<string, unknown>>();
-    for (const item of previousItems || []) {
+    for (const item of previousItems) {
       const id = String(item.product_id || "");
       if (id && !latestByProduct.has(id)) latestByProduct.set(id, item);
     }
