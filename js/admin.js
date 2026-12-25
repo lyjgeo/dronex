@@ -182,6 +182,7 @@
   $("download-search").addEventListener("input", () => { downloadPage = 1; renderDownloadList(); });
   $("ready-search").addEventListener("input", () => { readyPage = 1; renderReadyList(); });
   $("publication-filter").addEventListener("change", () => { readyPage = 1; readySelection.clear(); renderReadyList(); });
+  $("ready-sort").addEventListener("change", () => { readyPage = 1; renderReadyList(); });
   $("download-select-page").addEventListener("click", selectDownloadPage);
   $("download-clear").addEventListener("click", () => { downloadSelection.clear(); renderDownloadList(); });
   $("ready-select-page").addEventListener("click", selectReadyPage);
@@ -225,7 +226,12 @@
     const filter = $("publication-filter").value;
     if (filter === "published") list = list.filter(p => p.is_published);
     if (filter === "unpublished") list = list.filter(p => !p.is_published);
-    return list;
+    const direction = $("ready-sort").value === "oldest" ? 1 : -1;
+    return list.sort((a, b) => {
+      const aTime = Date.parse(a.latest_import_finished_at || "") || 0;
+      const bTime = Date.parse(b.latest_import_finished_at || "") || 0;
+      return (aTime - bTime) * direction || String(a.name || "").localeCompare(String(b.name || ""), "zh-CN");
+    });
   }
   function matches(p, query) { return !query || (p.name + " " + p.slug).toLowerCase().includes(query); }
   function filteredPending() { const q = $("download-search").value.trim().toLowerCase(); return pendingProducts().filter(p => matches(p,q)).filter(p => downloadFilter === "failed" ? p.download_status === "failed" : downloadFilter === "not_started" ? p.download_status === "not_downloaded" : downloadFilter === "downloading" ? p.download_status === "downloading" : true); }
