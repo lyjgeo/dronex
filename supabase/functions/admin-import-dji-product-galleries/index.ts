@@ -265,6 +265,156 @@ Deno.serve(async (req: Request) => {
   }
 
   const DJI_BRAND_ID = "5e2bc68a-cec0-4fae-854f-2360f30e7545";
+  let workerJob: Record<string, unknown> | null = null;
+
+  if (action === "auto_repair_worker") {
+    if (!isWorkerRequest) return json({ error: "Worker authentication required." }, 403);
+    const { data: claimedJobs, error: claimError } = await supabase.rpc(
+      "claim_dji_gallery_repair_jobs",
+      { p_limit: 1 },
+    );
+    if (claimError) return json({ error: "Unable to claim automatic repair task", detail: errorInfo(claimError) }, 500);
+    if (!claimedJobs?.length) return json({ ok: true, processed: 0, message: "No queued repair jobs." });
+    workerJob = claimedJobs[0] as Record<string, unknown>;
+    action = "import";
+    body.product_ids = [String(workerJob.product_id)];
+  }
+
+  if (action === "auto_repair_start") {
+    const { data: activeBatches, error: activeError } = await supabase
+      .from("dji_import_batches").select("*").eq("status", "running")
+      .order("created_at", { ascending: false }).limit(50);
+    if (activeError) return json({ error: "Unable to check active repair batches", detail: errorInfo(activeError) }, 500);
+    const activeBatch = (activeBatches || []).find((batch) =>
+      asText((batch.request_payload as Record<string, unknown> | null)?.action) === "auto_repair"
+    );
+    if (activeBatch) {
+      const { data: activeJobs, error: activeJobsError } = await supabase
+        .from("dji_gallery_repair_jobs").select("product_id,status")
+        .eq("batch_id", activeBatch.id);
+      if (activeJobsError) return json({ error: "Unable to read active repair tasks", detail: errorInfo(activeJobsError) }, 500);
+      return json({
+        ok: true, already_running: true, batch_id: activeBatch.id,
+        total_products: activeJobs?.length || activeBatch.total_products,
+        product_ids: (activeJobs || []).map((job) => job.product_id),
+      });
+    }
+
+    const { data: products, error: productsError } = await supabase
+      .from("products").select("id,name,slug,product_type")
+      .eq("brand_id", DJI_BRAND_ID).eq("product_type", "standard")
+      .order("name", { ascending: true }).limit(500);
+    if (productsError) return json({ error: "Unable to scan DJI products", detail: errorInfo(productsError) }, 500);
+    const { data: previousItems, error: previousError } = await supabase
+      .from("dji_import_items").select("product_id,status,created_at")
+      .not("product_id", "is", null).order("created_at", { ascending: false }).limit(5000);
+    if (previousError) return json({ error: "Unable to scan previous DJI import results", detail: errorInfo(previousError) }, 500);
+
+    const latestByProduct = new Map<string, Record<string, unknown>>();
+    for (const item of previousItems || []) {
+      const id = String(item.product_id || "");
+      if (id && !latestByProduct.has(id)) latestByProduct.set(id, item);
+    }
+    const failedProducts = (products || []).filter((product) => {
+      const latest = latestByProduct.get(String(product.id));
+      return latest && ["failed", "partial"].includes(String(latest.status));
+    });
+    if (!failedProducts.length) {
+      return json({ ok: true, total_products: 0, product_ids: [], message: "No failed DJI products need automatic repair." });
+    }
+
+    const { data: batch, error: batchError } = await supabase.from("dji_import_batches").insert({
+      requested_by: authData!.user.id,
+      status: "running",
+      total_products: failedProducts.length,
+      request_payload: { action: "auto_repair", strategy: "automatic_regional_source_discovery", max_attempts: 4 },
+      summary: { action: "auto_repair", status: "queued", total_products: failedProducts.length, queued: failedProducts.length },
+    }).select("id").single();
+    if (batchError || !batch) return json({ error: "Unable to create automatic repair batch", detail: errorInfo(batchError) }, 500);
+
+    const itemRows = failedProducts.map((product) => ({
+      batch_id: batch.id,
+      product_id: product.id,
+      product_name: product.name,
+      product_slug: product.slug,
+      status: "running",
+      stage: "queued",
+      error_detail: { queued_for_automatic_repair: true },
+    }));
+    const { data: createdItems, error: itemInsertError } = await supabase
+      .from("dji_import_items").insert(itemRows).select("id,product_id");
+    if (itemInsertError || !createdItems || createdItems.length !== failedProducts.length) {
+      await supabase.from("dji_import_batches").update({
+        status: "failed", failed_products: failedProducts.length,
+        summary: { action: "auto_repair", error: errorInfo(itemInsertError) },
+        finished_at: new Date().toISOString(),
+      }).eq("id", batch.id);
+      return json({ error: "Unable to create automatic repair audit items", detail: errorInfo(itemInsertError) }, 500);
+    }
+
+    const jobRows = createdItems.map((item) => ({
+      batch_id: batch.id,
+      product_id: item.product_id,
+      import_item_id: item.id,
+      status: "queued",
+      max_attempts: 4,
+    }));
+    const { error: jobInsertError } = await supabase.from("dji_gallery_repair_jobs").insert(jobRows);
+    if (jobInsertError) {
+      await supabase.from("dji_import_items").update({
+        status: "failed", stage: "queue_create", error_code: "REPAIR_QUEUE_CREATE_FAILED",
+        error_message: asText(errorInfo(jobInsertError).message), finished_at: new Date().toISOString(),
+      }).eq("batch_id", batch.id);
+      await supabase.from("dji_import_batches").update({
+        status: "failed", failed_products: failedProducts.length,
+        summary: { action: "auto_repair", error: errorInfo(jobInsertError) },
+        finished_at: new Date().toISOString(),
+      }).eq("id", batch.id);
+      return json({ error: "Unable to enqueue automatic repair tasks", detail: errorInfo(jobInsertError) }, 500);
+    }
+
+    return json({
+      ok: true, batch_id: batch.id, total_products: failedProducts.length,
+      product_ids: failedProducts.map((product) => product.id),
+      message: "All failed DJI products have been queued for background repair.",
+    });
+  }
+
+  if (action === "auto_repair_status") {
+    let batch: Record<string, unknown> | null = null;
+    const requestedBatchId = asText(body.batch_id);
+    if (requestedBatchId) {
+      const { data, error } = await supabase.from("dji_import_batches")
+        .select("*").eq("id", requestedBatchId).maybeSingle();
+      if (error) return json({ error: "Unable to read repair batch", detail: errorInfo(error) }, 500);
+      batch = data;
+    } else {
+      const { data, error } = await supabase.from("dji_import_batches")
+        .select("*").eq("status", "running").order("created_at", { ascending: false }).limit(50);
+      if (error) return json({ error: "Unable to find active repair batch", detail: errorInfo(error) }, 500);
+      batch = (data || []).find((row) =>
+        asText((row.request_payload as Record<string, unknown> | null)?.action) === "auto_repair"
+      ) || null;
+    }
+    if (!batch) return json({ active: false, status: "none" });
+    const { data: jobs, error: jobsError } = await supabase
+      .from("dji_gallery_repair_jobs").select("product_id,status,attempts,import_item_id")
+      .eq("batch_id", batch.id);
+    if (jobsError) return json({ error: "Unable to read repair job progress", detail: errorInfo(jobsError) }, 500);
+    const allJobs = jobs || [];
+    const counts = {
+      total: allJobs.length,
+      queued: allJobs.filter((job) => job.status === "queued").length,
+      running: allJobs.filter((job) => job.status === "running").length,
+      completed: allJobs.filter((job) => job.status === "completed").length,
+      failed: allJobs.filter((job) => job.status === "failed").length,
+    };
+    return json({
+      active: batch.status === "running", batch_id: batch.id, status: batch.status,
+      counts, product_ids: allJobs.map((job) => job.product_id),
+      summary: batch.summary || {},
+    });
+  }
 
   if (action === "probe_sources") {
     const productIds = Array.isArray(body.product_ids) ? [...new Set(body.product_ids)] : [];
