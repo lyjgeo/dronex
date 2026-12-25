@@ -42,6 +42,7 @@ function productSourceCandidates(product: { name: string; slug: string }): strin
   const explicitAliases: Record<string, string> = {
     "dji-air-3s-65w-car-charger": "dji-65w-car-charger",
     "dji-acc-65w-portable-charger": "dji-65w-portable-charger",
+    "dji-air-3-nd-filter-set-nd8-16-32-64": "dji-air-3-nd-filters-set-8-64",
   };
   const slugs = [explicitAliases[slug] || slug];
   if (!explicitAliases[slug] && slug.startsWith("dji-acc-")) slugs.push(slug.replace(/^dji-acc-/, "dji-"));
