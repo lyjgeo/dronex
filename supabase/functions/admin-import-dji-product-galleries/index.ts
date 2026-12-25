@@ -687,7 +687,7 @@ Deno.serve(async (req: Request) => {
 
     try {
       if (!handle || !sourceCandidates.length) throw new Error("No official DJI source URL candidates could be constructed.");
-      const sourceAttempts: Array<{ url: string; status: number | string; title?: string }> = [];
+      const sourceAttempts: Array<{ url: string; final_url?: string; status: number | string; title?: string; canonical_url?: string; html_bytes?: number }> = [];
       let html = "";
       let sourceTitle = "";
       let matchedSource = false;
@@ -716,7 +716,17 @@ Deno.serve(async (req: Request) => {
         const candidateTitle = titleEnd > titleStart
           ? candidateHtml.slice(candidateHtml.indexOf(">", titleStart) + 1, titleEnd).replace(/<[^>]+>/g, "").trim()
           : "";
-        sourceAttempts.push({ url: candidate, status: response.status, title: candidateTitle });
+        const canonicalMatch = candidateHtml.match(/<link\\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
+          || candidateHtml.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*rel=["']canonical["']/i);
+        const canonicalUrl = canonicalMatch?.[1] || "";
+        sourceAttempts.push({
+          url: candidate,
+          final_url: response.url,
+          status: response.status,
+          title: candidateTitle,
+          canonical_url: canonicalUrl,
+          html_bytes: new TextEncoder().encode(candidateHtml).length,
+        });
         if (!sourceTitleMatchesProduct(product.name, candidateTitle, product.slug)) continue;
         sourceUrl = candidate;
         html = candidateHtml;
