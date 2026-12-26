@@ -10,11 +10,11 @@ For local testing, serve the repository root with a static HTTP server and open 
 
 ## Implemented in this iteration
 
-- Multi-level navigation organized around the same product and support groups.
+- Multi-level navigation with separate destination pages for Drones, Batteries & Charging, Docks, Payloads, Accessories, RTK & Mapping, Solutions and each support destination. Individual model/platform links route to their own filtered pages rather than jumping to homepage sections.
 - Announcement strip and delivery / return / warranty information strip.
 - Home sections: featured aircraft, model browsing, enterprise payloads, accessories, application solutions, product catalogue, mission finder, guides, support and business enquiries.
 - Product catalogue based on currently visible public SkyQuest listing data. The live reference currently reports 59 products; this preview contains the product records captured so far and is not yet a complete 59-item catalogue.
-- Product collection filtering, availability filters, price range, search, sorting and pagination.
+- Product collection filtering, availability filters, price range, search, sorting and pagination on the main catalogue; dedicated navigation pages for collection and support destinations.
 - Product detail overlay and a configurable Matrice 400 bundle with selectable payloads and accessories and a live price total.
 - Cart drawer with quantity updates and removal.
 - Checkout contact and delivery form preview.
