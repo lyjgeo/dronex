@@ -19,14 +19,62 @@ rewards:["DRONEX Rewards","CUSTOMER BENEFITS","Programme information, eligibilit
 contact:["Contact DRONEX","SALES & CUSTOMER SUPPORT","Contact DRONEX for product selection, compatibility questions, order support, business purchasing and technical enquiries.",null,["Product and configuration questions","Order and delivery support","Business and wholesale enquiries","Technical service requests"]]
 };
 function keyFor(t){
-t=t.toLowerCase().replace(/[→↗⌄]/g,"").replace(/\s+/g," ").trim();
-if(t==="drones"||t==="all drones")return"drones";if(t.includes("batteries")||t.includes("charging"))return"batteries";if(t==="docks"||t.includes("dock 3")||t.includes("dock 4"))return"docks";if(t==="payloads"||t.includes("h30t")||t.includes("zenmuse")||t.includes("spotlight")||t.includes("speaker")||t.includes("thermal, lights"))return"payloads";if(t==="accessories"||t.includes("controller")||t.includes("propeller")||t.includes("carrying case")||t.includes("connector")||t.includes("parachute")||t.includes("manifold"))return"accessories";if(t.includes("rtk")||t.includes("mapping")||t.includes("lidar")||t.includes("terra"))return"mapping";if(t==="solutions"||t.includes("inspection")||t.includes("public safety")||t.includes("search & rescue")||t.includes("cargo delivery")||t.includes("wildlife"))return"solutions";if(t.includes("care")||t.includes("shield"))return"shield";if(t.includes("guides"))return"guides";if(t.includes("warranty")||t.includes("returns"))return"warranty";if(t==="faq"||t==="support")return"faq";if(t.includes("technical services"))return"technical";if(t.includes("business")||t.includes("government purchasing"))return"business";if(t.includes("wholesale"))return"wholesale";if(t.includes("rewards"))return"rewards";if(t.includes("contact"))return"contact";return"drones";
+t=t.toLowerCase().replace(/[→↗⌄]/g,"").replace(/\\s+/g," ").trim();
+if(t==="drones"||t==="all drones")return"drones";
+if(t==="batteries & charging"||t==="all batteries & chargers")return"batteries";
+if(t==="docks")return"docks";
+if(t==="payloads"||t==="all payloads")return"payloads";
+if(t==="accessories"||t==="all accessories")return"accessories";
+if(t==="rtk & mapping"||t==="surveying & mapping")return"mapping";
+if(t==="solutions")return"solutions";
+if(t.includes("care")||t.includes("shield"))return"shield";
+if(t.includes("guides"))return"guides";
+if(t.includes("warranty")||t.includes("returns"))return"warranty";
+if(t==="faq"||t==="support")return"faq";
+if(t.includes("technical services"))return"technical";
+if(t.includes("business")||t.includes("government purchasing"))return"business";
+if(t.includes("wholesale"))return"wholesale";
+if(t.includes("rewards"))return"rewards";
+if(t.includes("contact"))return"contact";
+if(t.includes("m4t / m4e"))return"battery-m4";
+if(t.includes("m4d / m4td"))return"battery-m4d";
+if(t.includes("m400")&&t.includes("tb100"))return"battery-m400";
+if(t.includes("wb37"))return"battery-wb37";
+if(t.includes("matrice 5t"))return"model-m5t";
+if(t.includes("matrice 400"))return"model-m400";
+if(t.includes("matrice 4td"))return"model-m4td";
+if(t.includes("matrice 4t"))return"model-m4t";
+if(t.includes("matrice 4e"))return"model-m4e";
+if(t.includes("autel"))return"model-autel";
+if(t.includes("flycart"))return"model-fc100";
+if(t.includes("inspire"))return"model-inspire3";
+if(t.includes("dock 3")||t.includes("dock 4"))return"docks";
+if(t.includes("h30t"))return"product-h30t";
+if(t.includes("zenmuse l3"))return"product-l3";
+if(t.includes("zenmuse l2"))return"product-l2";
+if(t.includes("zenmuse p1"))return"product-p1";
+if(t.includes("d-rtk 3"))return"product-rtk3";
+if(t.includes("rc plus 2"))return"product-rcplus";
+if(t.includes("ap100"))return"accessories";
+if(t.includes("manifold"))return"accessories";
+if(t.includes("inspection"))return"solution-inspection";
+if(t.includes("public safety"))return"solution-public-safety";
+if(t.includes("search & rescue"))return"solution-search-rescue";
+if(t.includes("cargo delivery"))return"solution-cargo";
+if(t.includes("wildlife"))return"solution-wildlife";
+if(t.includes("thermal")||t.includes("spotlight")||t.includes("speaker"))return"payloads";
+if(t.includes("lidar")||t.includes("terra"))return"mapping";
+if(t.includes("controller")||t.includes("propeller")||t.includes("case")||t.includes("connector")||t.includes("parachute"))return"accessories";
+return"drones";
 }
 function cards(list){return list.length?list.map(p=>window.DRONEX_CARD(p)).join(""):'<p class="route-empty">No matching items are listed in this preview.</p>'}
 function render(k,push){
 const main=$("#home");if(!main)return;
 if(k==="home"){const host=$("#routePage");if(host)host.remove();Array.from(main.children).forEach(x=>x.hidden=false);return}
 let d=pages[k],body="";
+if(!d&&(k.startsWith("model-")||k.startsWith("product-"))){const term=k.replace(/^(model|product)-/,"").replace(/-/g," ");const matches=products().filter(p=>(p[0]+" "+p[1]).toLowerCase().includes(term));d=[matches[0]?matches[0][1]:term.toUpperCase(),"PRODUCT & MODEL","Browse matching aircraft and equipment, then open a product to review its configuration.",p=>matches.includes(p),[]];}
+if(!d&&k.startsWith("battery-")){const term=k.replace("battery-","").replace(/-/g," ");d=["Batteries & Charging","PLATFORM-SPECIFIC POWER","Browse batteries and charging equipment compatible with this aircraft platform.",p=>p[3]==="Battery"&&(p[0]+" "+p[1]).toLowerCase().includes(term.split(" ")[0]),[]];}
+if(!d&&k.startsWith("solution-")){const name=k.replace("solution-","").replace(/-/g," ");d=[name.replace(/\\b\\w/g,x=>x.toUpperCase()),"MISSION SOLUTIONS","Explore equipment selected for this mission type.",p=>p[3]==="Drone"||p[3]==="Payload",[]];}
 if(!d){const q=new URLSearchParams(location.search).get("q")||"";d=["Search products","DRONEX CATALOGUE","Search the product catalogue by model, product name or category.",p=>(p[1]+" "+p[3]+" "+p[4]).toLowerCase().includes(q.toLowerCase()),[]];}
 const list=d[3]?products().filter(d[3]):[];
 const chips=(d[4]||[]).map(x=>'<a href="?page='+keyFor(x)+'">'+x+' →</a>').join("");
