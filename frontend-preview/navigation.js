@@ -36,7 +36,7 @@ if(t.includes("business")||t.includes("government purchasing"))return"business";
 if(t.includes("wholesale"))return"wholesale";
 if(t.includes("rewards"))return"rewards";
 if(t.includes("contact"))return"contact";
-if(t.includes("m4t / m4e"))return"battery-m4";
+if(t.includes("m4t / m4e"))return"battery-m4";if(t==="m5t"||t.includes("m5t battery"))return"battery-m5t";if(t.includes("autel evo max 4t v2"))return"battery-autel";if(t.includes("flycart 100")&&t.includes("db2212"))return"battery-fc100";
 if(t.includes("m4d / m4td"))return"battery-m4d";
 if(t.includes("m400")&&t.includes("tb100"))return"battery-m400";
 if(t.includes("wb37"))return"battery-wb37";
@@ -73,7 +73,7 @@ const main=$("#home");if(!main)return;
 if(k==="home"){const host=$("#routePage");if(host)host.remove();Array.from(main.children).forEach(x=>x.hidden=false);return}
 let d=pages[k],body="";
 if(!d&&(k.startsWith("model-")||k.startsWith("product-"))){const term=k.replace(/^(model|product)-/,"").replace(/-/g," ");const matches=products().filter(p=>(p[0]+" "+p[1]).toLowerCase().includes(term));d=[matches[0]?matches[0][1]:term.toUpperCase(),"PRODUCT & MODEL","Browse matching aircraft and equipment, then open a product to review its configuration.",p=>matches.includes(p),[]];}
-if(!d&&k.startsWith("battery-")){const term=k.replace("battery-","").replace(/-/g," ");d=["Batteries & Charging","PLATFORM-SPECIFIC POWER","Browse batteries and charging equipment compatible with this aircraft platform.",p=>p[3]==="Battery"&&(p[0]+" "+p[1]).toLowerCase().includes(term.split(" ")[0]),[]];}
+if(!d&&k.startsWith("battery-")){const term=k.replace("battery-","").replace(/-/g," ");d=["Batteries & Charging","PLATFORM-SPECIFIC POWER","Browse batteries and charging equipment compatible with this aircraft platform.",p=>p[3]==="Battery"&&((term==="m4"&&/matrice 4|charger4d/i.test(p[0]+" "+p[1]))||(term==="m4d"&&/matrice 4d|4d|4td/i.test(p[0]+" "+p[1]))||(term==="m400"&&/tb100|bs100|matrice 400/i.test(p[0]+" "+p[1]))||(term==="m5t"&&/m5t|matrice 5/i.test(p[0]+" "+p[1]))||(term==="autel"&&/autel/i.test(p[0]+" "+p[1]))||(term==="fc100"&&/db2212|flycart/i.test(p[0]+" "+p[1]))||(term==="wb37"&&/wb37/i.test(p[0]+" "+p[1]))),[]];}
 if(!d&&k.startsWith("solution-")){const name=k.replace("solution-","").replace(/-/g," ");d=[name.replace(/\b\w/g,x=>x.toUpperCase()),"MISSION SOLUTIONS","Explore equipment selected for this mission type.",p=>p[3]==="Drone"||p[3]==="Payload",[]];}
 if(!d){const q=new URLSearchParams(location.search).get("q")||"";d=["Search products","DRONEX CATALOGUE","Search the product catalogue by model, product name or category.",p=>(p[1]+" "+p[3]+" "+p[4]).toLowerCase().includes(q.toLowerCase()),[]];}
 const list=d[3]?products().filter(d[3]):[];
