@@ -19,7 +19,7 @@ rewards:["DRONEX Rewards","CUSTOMER BENEFITS","Programme information, eligibilit
 contact:["Contact DRONEX","SALES & CUSTOMER SUPPORT","Contact DRONEX for product selection, compatibility questions, order support, business purchasing and technical enquiries.",null,["Product and configuration questions","Order and delivery support","Business and wholesale enquiries","Technical service requests"]]
 };
 function keyFor(t){
-t=t.toLowerCase().replace(/[→↗⌄]/g,"").replace(/\\s+/g," ").trim();
+t=t.toLowerCase().replace(/[→↗⌄]/g,"").replace(/\s+/g," ").trim();
 if(t==="drones"||t==="all drones")return"drones";
 if(t==="batteries & charging"||t==="all batteries & chargers")return"batteries";
 if(t==="docks")return"docks";
@@ -74,7 +74,7 @@ if(k==="home"){const host=$("#routePage");if(host)host.remove();Array.from(main.
 let d=pages[k],body="";
 if(!d&&(k.startsWith("model-")||k.startsWith("product-"))){const term=k.replace(/^(model|product)-/,"").replace(/-/g," ");const matches=products().filter(p=>(p[0]+" "+p[1]).toLowerCase().includes(term));d=[matches[0]?matches[0][1]:term.toUpperCase(),"PRODUCT & MODEL","Browse matching aircraft and equipment, then open a product to review its configuration.",p=>matches.includes(p),[]];}
 if(!d&&k.startsWith("battery-")){const term=k.replace("battery-","").replace(/-/g," ");d=["Batteries & Charging","PLATFORM-SPECIFIC POWER","Browse batteries and charging equipment compatible with this aircraft platform.",p=>p[3]==="Battery"&&(p[0]+" "+p[1]).toLowerCase().includes(term.split(" ")[0]),[]];}
-if(!d&&k.startsWith("solution-")){const name=k.replace("solution-","").replace(/-/g," ");d=[name.replace(/\\b\\w/g,x=>x.toUpperCase()),"MISSION SOLUTIONS","Explore equipment selected for this mission type.",p=>p[3]==="Drone"||p[3]==="Payload",[]];}
+if(!d&&k.startsWith("solution-")){const name=k.replace("solution-","").replace(/-/g," ");d=[name.replace(/\b\w/g,x=>x.toUpperCase()),"MISSION SOLUTIONS","Explore equipment selected for this mission type.",p=>p[3]==="Drone"||p[3]==="Payload",[]];}
 if(!d){const q=new URLSearchParams(location.search).get("q")||"";d=["Search products","DRONEX CATALOGUE","Search the product catalogue by model, product name or category.",p=>(p[1]+" "+p[3]+" "+p[4]).toLowerCase().includes(q.toLowerCase()),[]];}
 const list=d[3]?products().filter(d[3]):[];
 const chips=(d[4]||[]).map(x=>'<a href="?page='+keyFor(x)+'">'+x+' →</a>').join("");
