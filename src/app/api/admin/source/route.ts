@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { copyFile, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
+import { supabasePublicConfig } from '../../../../lib/supabase/config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,9 +33,10 @@ function isLocalRequest(request: NextRequest): boolean {
 }
 
 async function authorizeAdminRequest(request: NextRequest): Promise<boolean> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || supabasePublicConfig.url;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-    || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    || supabasePublicConfig.publishableKey;
   const authorization = request.headers.get('authorization');
 
   // Keep the existing local-only development mode for projects without Supabase.
