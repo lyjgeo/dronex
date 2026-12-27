@@ -253,6 +253,11 @@ function githubBranchRefUrl(context: GitHubContext): string {
   return `${context.apiBase}/git/ref/heads/${encodedBranch}`;
 }
 
+function githubBranchUpdateUrl(context: GitHubContext): string {
+  const encodedBranch = context.branch.split('/').map(encodeURIComponent).join('/');
+  return `${context.apiBase}/git/refs/heads/${encodedBranch}`;
+}
+
 async function getGitHubFileState(context: GitHubContext, relativeFile: string): Promise<{
   headSha: string;
   treeSha: string;
@@ -331,7 +336,7 @@ async function saveToGitHub(target: SaveTarget) {
   if (!commit.sha) throw new Error('GitHub 未返回新提交 SHA，已停止更新分支。');
 
   // A normal (non-force) ref update rejects a concurrent non-fast-forward write.
-  await githubApi<{ ref?: string }>(context, githubBranchRefUrl(context), {
+  await githubApi<{ ref?: string }>(context, githubBranchUpdateUrl(context), {
     method: 'PATCH',
     body: JSON.stringify({ sha: commit.sha, force: false }),
   });
