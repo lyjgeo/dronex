@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { getSupabaseClient } from '../../../lib/supabase/client';
+import { getSupabaseClient } from '../../lib/supabase/client';
 
 export function AdminResetPassword() {
   const [ready, setReady] = useState(false);
