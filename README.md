@@ -379,3 +379,16 @@ Vite、Next.js、Nuxt 的 Unix 开发脚本在 `COZE_DRIVE_ROOT`（默认 `/Coze
 普通本地目录和 Windows PowerShell 入口也保持原流程。
 存量项目通过新版 CLI 的 `coze-dev patch --dry-run` / `coze-dev patch` 升级，沿用 patch 总开关。
 仅升级完整匹配旧模板的三个 Unix 开发脚本并保留端口；自定义开发脚本、命令或同名 helper 会跳过。
+
+## Cloudflare Workers 自动部署
+
+生产环境由 Cloudflare Workers Builds 连接本仓库自动部署：
+
+- Git 仓库：`lyjgeo/dronex`
+- 生产分支：`main`
+- Build command：`npx cf build`
+- Deploy command：`npx cf deploy --prebuilt`
+- Root directory：仓库根目录（`/`）
+- Build watch paths：`*`
+
+向 `main` 推送新的提交后，Cloudflare 会自动启动生产构建；构建成功后发布到 Worker `dronex-storefront`。是否部署成功以 Cloudflare Builds 中对应提交的构建和发布结果为准。
