@@ -233,11 +233,15 @@ function getGitHubContext(): GitHubContext {
 }
 
 async function githubApi<T>(context: GitHubContext, url: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const requestPath = new URL(url).pathname.replace(`/repos/${context.repository}`, '/repos/{repository}');
   const response = await fetch(url, { ...init, headers: { ...context.headers, ...(init?.headers ?? {}) } });
+  const requestId = response.headers.get('x-github-request-id');
   const payload = await response.json().catch(() => ({})) as { message?: string } & T;
   if (!response.ok) {
     const detail = typeof payload.message === 'string' ? payload.message : 'GitHub 未提供错误详情';
-    throw new Error(`GitHub 源码操作失败（HTTP ${response.status}）：${detail.slice(0, 400)}`);
+    const trace = requestId ? `；Request-ID: ${requestId}` : '';
+    throw new Error(`GitHub 源码操作失败（HTTP ${response.status}，${method} ${requestPath}${trace}）：${detail.slice(0, 400)}`);
   }
   return payload;
 }
