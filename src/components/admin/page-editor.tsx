@@ -310,6 +310,34 @@ function buildAboutVisualHtml(
   return template.innerHTML;
 }
 
+function siteImageKey(pagePath: string, localKey: string): string {
+  const value = pagePath + "|" + localKey;
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return "img-" + (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+async function syncSiteImageRegistry(html: string, pagePath: string, sectionId = ""): Promise<void> {
+  const images = getAboutVisualFields(html).filter((field) => field.kind === "image");
+  if (!images.length) return;
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("Supabase 尚未配置，图片登记未同步。");
+  const rows = images.map((image) => ({
+    image_key: siteImageKey(pagePath, image.imageKey || image.id),
+    page_path: pagePath,
+    section_id: sectionId || image.group,
+    image_url: image.value,
+    alt_text: image.altValue || "",
+    image_role: "content",
+  }));
+  const { error } = await supabase.from("site_images").upsert(rows, { onConflict: "image_key" });
+  if (error) throw error;
+}
+
+
 
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -1344,7 +1372,15 @@ export function AdminPageEditor() {
                                     </>
                                   )}
                                 </div>
-                                {field.kind === "href" ? (
+                                {field.kind === "image" ? (
+                                  <div className="space-y-2">
+                                    <label className="block text-xs text-gray-600">图片地址</label>
+                                    <input type="text" value={field.value} onChange={(event) => updateModuleVisualField(field.id, event.target.value)} className="w-full rounded-md border px-3 py-2 text-sm" />
+                                    <label className="block text-xs text-gray-600">图片替代文字</label>
+                                    <input type="text" value={field.altValue || ""} onChange={(event) => updateModuleVisualField(field.id, field.value, event.target.value)} className="w-full rounded-md border px-3 py-2 text-sm" />
+                                    {field.value ? <img src={field.value} alt={field.altValue || ""} className="max-h-40 max-w-full rounded border object-contain" /> : null}
+                                  </div>
+                                ) : field.kind === "href" ? (
                                   <input type="text" value={field.value} onChange={(event) => updateModuleVisualField(field.id, event.target.value)} className="w-full rounded-md border px-3 py-2 text-sm" />
                                 ) : field.value.length > 100 || field.value.includes("\n") ? (
                                   <textarea value={field.value} onChange={(event) => updateModuleVisualField(field.id, event.target.value)} rows={Math.min(6, Math.max(2, field.value.split("\n").length + 1))} className="w-full rounded-md border px-3 py-2 text-sm" />
@@ -1471,7 +1507,25 @@ export function AdminPageEditor() {
                                   <label className="block text-sm font-medium text-gray-700">
                                     {field.label}
                                   </label>
-                                  {field.kind === "href" ? (
+                                  {field.kind === "image" ? (
+                                    <div className="space-y-2">
+                                      <label className="block text-xs text-gray-600">图片地址</label>
+                                      <input
+                                        type="text"
+                                        value={field.value}
+                                        onChange={(event) => updateAboutVisualField(field.id, event.target.value)}
+                                        className="w-full rounded-md border px-3 py-2 text-sm"
+                                      />
+                                      <label className="block text-xs text-gray-600">图片替代文字</label>
+                                      <input
+                                        type="text"
+                                        value={field.altValue || ""}
+                                        onChange={(event) => updateAboutVisualField(field.id, field.value, event.target.value)}
+                                        className="w-full rounded-md border px-3 py-2 text-sm"
+                                      />
+                                      {field.value ? <img src={field.value} alt={field.altValue || ""} className="max-h-40 max-w-full rounded border object-contain" /> : null}
+                                    </div>
+                                  ) : field.kind === "href" ? (
                                     <input
                                       type="text"
                                       value={field.value}
