@@ -980,7 +980,7 @@ export function AdminPageEditor() {
   const [moduleVisualFields, setModuleVisualFields] = useState<AboutVisualField[]>([]);
 
   useEffect(() => {
-    if (selected?.kind === "page") {
+    if (selected?.kind && selected.kind !== "home-module" && selected.kind !== "hero" && selected.kind !== "utility") {
       setAboutVisualFields(getAboutVisualFields(form.contentHtml));
     } else {
       setAboutVisualFields([]);
@@ -1442,7 +1442,7 @@ export function AdminPageEditor() {
                   <textarea rows={3} maxLength={2000} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
                 </EditorField>
 
-                {selected.kind === "page" ? (
+                {selected.kind !== "home-module" && selected.kind !== "hero" && selected.kind !== "utility" ? (
                   <div className="space-y-4">
                     <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
                       <div className="font-semibold">页面可视化编辑</div>
