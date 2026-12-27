@@ -1,0 +1,1716 @@
+
+
+========== src/components/admin/shell.tsx ==========
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  BarChart3,
+  Bell,
+  ChevronRight,
+  CircleHelp,
+  ExternalLink,
+  FileText,
+  Home,
+  Menu,
+  PanelsTopLeft,
+  Package,
+  Search,
+  Settings,
+  ShoppingBag,
+  Store,
+  Tag,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { getSupabaseClient } from '../../lib/supabase/client';
+import { isSupabaseConfigured } from '../../lib/supabase/config';
+import productData from '../../../data/products/index.json';
+import { applyProductOverride, formatMoney } from '../../lib/admin/store';
+import type { Product } from '../../lib/types';
+import { useAdmin } from '../admin-provider';
+
+const products = productData as Product[];
+
+interface NavigationItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+const navigation: NavigationItem[] = [
+  { href: '/admin', label: '主页', icon: Home },
+  { href: '/admin/orders', label: '订单', icon: ShoppingBag },
+  { href: '/admin/products', label: '产品', icon: Tag },
+  { href: '/admin/customers', label: '客户', icon: Users },
+  { href: '/admin/content', label: '内容', icon: FileText },
+  { href: '/admin/homepage', label: '首页装修', icon: PanelsTopLeft },
+  { href: '/admin/website', label: '页面装修', icon: PanelsTopLeft },
+  { href: '/admin/analytics', label: '分析', icon: BarChart3 },
+  { href: '/admin/settings', label: '设置', icon: Settings },
+];
+
+export function AdminShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { state, storageError, dataSource } = useAdmin();
+  const [authStatus, setAuthStatus] = useState<'checking' | 'allowed' | 'unconfigured' | 'denied'>('checking');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (pathname === '/admin/login') return;
+    if (!isSupabaseConfigured) {
+      setAuthStatus('unconfigured');
+      return;
+    }
+    let active = true;
+    const verifyAdmin = async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        if (active) setAuthStatus('unconfigured');
+        return;
+      }
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) {
+        if (active) router.replace('/admin/login');
+        return;
+      }
+      const { data: roleRows, error: roleError } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userData.user.id);
+      if (!active) return;
+      if (roleError || !roleRows?.some((row) => row.role === 'admin' || row.role === 'super_admin')) {
+        setAuthStatus('denied');
+        return;
+      }
+      setAuthStatus('allowed');
+    };
+    void verifyAdmin();
+    return () => { active = false; };
+  }, [pathname, router]);
+
+  useEffect(() => {
+    const handleKeyboard = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (event.key === 'Escape') {
+        setQuery('');
+        setNotificationsOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyboard);
+    return () => window.removeEventListener('keydown', handleKeyboard);
+  }, []);
+
+  const results = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) return [];
+    return products
+      .map((product) => applyProductOverride(product, state.products[product.handle]))
+      .filter((product) => `${product.title} ${product.vendor} ${product.type}`.toLowerCase().includes(normalized))
+      .slice(0, 6);
+  }, [query, state.products]);
+
+  if (pathname === '/admin/login') return <>{children}</>;
+  if (authStatus !== 'allowed') {
+    const message = authStatus === 'unconfigured'
+      ? 'Supabase 尚未配置，后台管理入口已锁定。'
+      : authStatus === 'denied'
+        ? '当前账号没有 DRONEX 管理员权限。'
+        : '正在验证管理员身份…';
+    return <div className="dx-admin-auth-gate" role="status"><img src="/dronex-logo.webp" alt="DRONEX" width="64" height="64" /><h1>DRONEX Admin</h1><p>{message}</p>{authStatus !== 'checking' && <Link href="/admin/login">管理员登录</Link>}</div>;
+  }
+
+  return (
+    <div className="dx-admin">
+      <button
+        className={`dx-admin__overlay${mobileOpen ? ' is-visible' : ''}`}
+        type="button"
+        aria-label="关闭管理导航"
+        onClick={() => setMobileOpen(false)}
+      />
+      <aside className={`dx-admin__sidebar${mobileOpen ? ' is-open' : ''}`} aria-label="后台主导航">
+        <div className="dx-admin__brand-row">
+          <Link className="dx-admin__brand" href="/admin" onClick={() => setMobileOpen(false)}>
+            <img src="/dronex-logo.webp" alt="" width="38" height="38" />
+            <span>{state.settings.storeName || 'DRONEX'}</span>
+            <small>ADMIN</small>
+          </Link>
+          <button className="dx-admin__mobile-close" type="button" onClick={() => setMobileOpen(false)} aria-label="关闭导航">
+            <X size={19} />
+          </button>
+        </div>
+        <nav className="dx-admin__nav">
+          {navigation.map((item) => {
+            const active = item.href === '/admin' ? pathname === item.href : pathname.startsWith(item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={active ? 'is-active' : ''}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setMobileOpen(false)}
+              >
+                <Icon size={18} strokeWidth={1.8} />
+                <span>{item.label}</span>
+                {item.href === '/admin/products' && <small>{products.length}</small>}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="dx-admin__channel">
+          <p>销售渠道</p>
+          <Link href="/" target="_blank" rel="noreferrer">
+            <Store size={18} />
+            <span>在线商店</span>
+            <ExternalLink size={14} />
+          </Link>
+        </div>
+        <div className="dx-admin__sidebar-footer">
+          <span><i /> {dataSource === 'supabase' ? '云端数据模式' : '本地数据回退'}</span>
+          <p>{dataSource === 'supabase' ? 'Supabase 已连接' : 'Supabase 未连接'}</p>
+          <Link href="/admin/settings"><Settings size={15} /> 数据与迁移设置</Link>
+        </div>
+      </aside>
+
+      <div className="dx-admin__workspace">
+        <header className="dx-admin__topbar">
+          <button className="dx-admin__menu-button" type="button" onClick={() => setMobileOpen(true)} aria-label="打开管理导航">
+            <Menu size={21} />
+          </button>
+          <div className="dx-admin__search-wrap">
+            <Search size={17} />
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="搜索产品、SKU 或类型"
+              aria-label="全局搜索产品"
+            />
+            <kbd>Ctrl K</kbd>
+            {query.trim() && (
+              <div className="dx-admin__search-results">
+                <div className="dx-admin__search-caption">产品</div>
+                {results.length ? results.map((product) => (
+                  <Link key={product.id} href={`/admin/products/${product.handle}`} onClick={() => setQuery('')}>
+                    {product.featured_image ? <img src={product.featured_image} alt="" width="36" height="36" /> : <Package size={22} />}
+                    <span><strong>{product.title}</strong><small>{product.vendor} · {product.type}</small></span>
+                    <b>{formatMoney(product.price_min)}</b>
+                  </Link>
+                )) : <p className="dx-admin__search-empty">没有匹配的产品</p>}
+                <Link className="dx-admin__search-all" href={`/admin/products?q=${encodeURIComponent(query)}`} onClick={() => setQuery('')}>
+                  查看全部结果 <ChevronRight size={15} />
+                </Link>
+              </div>
+            )}
+          </div>
+          <div className="dx-admin__top-actions">
+            <Link className="dx-admin__view-store" href="/" target="_blank" rel="noreferrer">
+              <Store size={17} /><span>查看商店</span>
+            </Link>
+            <div className="dx-admin__notifications">
+              <button type="button" aria-label="查看通知" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}>
+                <Bell size={19} /><i />
+              </button>
+              {notificationsOpen && (
+                <div className="dx-admin__notification-panel">
+                  <strong>{dataSource === 'supabase' ? 'Supabase 云端数据已连接' : '本地数据回退模式'}</strong>
+                  <p>{dataSource === 'supabase' ? '产品修改会保存到共享数据库。' : '当前产品修改保存在此浏览器中，尚未同步到共享数据库。'}</p>
+                  <Link href="/admin/settings" onClick={() => setNotificationsOpen(false)}>查看迁移设置</Link>
+                </div>
+              )}
+            </div>
+            <Link className="dx-admin__help" href="/pages/contact" target="_blank" rel="noreferrer" aria-label="打开联系支持页面">
+              <CircleHelp size={19} />
+            </Link>
+            <button className="dx-admin__avatar" type="button" aria-label="退出管理员账号" onClick={() => { void getSupabaseClient()?.auth.signOut().then(() => router.replace('/admin/login')); }}>退出</button>
+          </div>
+        </header>
+        {storageError && <div className="dx-admin__storage-error" role="alert">{storageError}</div>}
+        <main className="dx-admin__main" id="admin-content">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+
+========== src/app/admin/website/page.tsx ==========
+import { AdminPageEditor } from '../../../components/admin/page-editor';
+
+export default function AdminWebsitePage() {
+  return <AdminPageEditor />;
+}
+
+
+========== src/components/collection-experience.tsx ==========
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { applyProductOverride, isPublished } from '../lib/admin/store';
+import { formatMoney } from '../lib/format';
+import type { Collection, Product } from '../lib/types';
+import { useAdmin } from './admin-provider';
+import { ProductCard } from './product-card';
+
+const PAGE_SIZE = 24;
+export type SortOrder = 'featured' | 'title-ascending' | 'title-descending' | 'price-ascending' | 'price-descending';
+
+interface CollectionExperienceProps {
+  collection: Collection;
+  products: Product[];
+  initialPage?: number;
+  initialSort?: SortOrder;
+}
+
+export function CollectionExperience({ collection, products: sourceProducts, initialPage = 1, initialSort = 'featured' }: CollectionExperienceProps) {
+  const { state: adminState } = useAdmin();
+  const products = useMemo(() => sourceProducts
+    .map((product) => applyProductOverride(product, adminState.products[product.handle]))
+    .filter((product) => isPublished(adminState.products[product.handle])), [adminState.products, sourceProducts]);
+  const highestPrice = Math.max(0, ...products.map((product) => product.price_min));
+  const [inStock, setInStock] = useState(false);
+  const [outOfStock, setOutOfStock] = useState(false);
+  const [minimumPrice, setMinimumPrice] = useState(0);
+  const [maximumPrice, setMaximumPrice] = useState(highestPrice);
+  const [sort, setSort] = useState<SortOrder>(initialSort);
+  const [page, setPage] = useState(Math.max(1, initialPage));
+
+  const filtered = useMemo(() => {
+    const result = products.filter((product) => {
+      if (inStock !== outOfStock) {
+        if (inStock && !product.available) return false;
+        if (outOfStock && product.available) return false;
+      }
+      return product.price_min >= minimumPrice && product.price_min <= maximumPrice;
+    });
+    if (sort === 'title-ascending') return result.sort((a, b) => a.title.localeCompare(b.title));
+    if (sort === 'title-descending') return result.sort((a, b) => b.title.localeCompare(a.title));
+    if (sort === 'price-ascending') return result.sort((a, b) => a.price_min - b.price_min);
+    if (sort === 'price-descending') return result.sort((a, b) => b.price_min - a.price_min);
+    return result;
+  }, [inStock, maximumPrice, minimumPrice, outOfStock, products, sort]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visibleProducts = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const updateUrl = (nextPage: number, nextSort: SortOrder) => {
+    const url = new URL(window.location.href);
+    if (nextPage > 1) url.searchParams.set('page', String(nextPage));
+    else url.searchParams.delete('page');
+    if (nextSort === 'featured') url.searchParams.delete('sort_by');
+    else url.searchParams.set('sort_by', nextSort);
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  };
+  const resetPage = () => {
+    setPage(1);
+    updateUrl(1, sort);
+  };
+  const clearFilters = () => {
+    setInStock(false);
+    setOutOfStock(false);
+    setMinimumPrice(0);
+    setMaximumPrice(highestPrice);
+    resetPage();
+  };
+  const changePage = (nextPage: number) => {
+    setPage(nextPage);
+    updateUrl(nextPage, sort);
+    document.getElementById('sq-collection-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  useEffect(() => {
+    const handleHistory = () => {
+      const params = new URLSearchParams(window.location.search);
+      setPage(Math.max(1, Number(params.get('page')) || 1));
+      const requestedSort = params.get('sort_by') as SortOrder | null;
+      if (requestedSort && ['featured', 'title-ascending', 'title-descending', 'price-ascending', 'price-descending'].includes(requestedSort)) setSort(requestedSort);
+      else setSort('featured');
+    };
+    window.addEventListener('popstate', handleHistory);
+    return () => window.removeEventListener('popstate', handleHistory);
+  }, []);
+
+  return (
+    <>
+      <div className="sq-source-fragment" data-source-fragment dangerouslySetInnerHTML={{ __html: collection.introHtml }} />
+      <section className="sq-collection-results" id="sq-collection-results" aria-label={`${collection.title} products`}>
+        <div className="sq-collection-toolbar">
+          <div className="sq-collection-filters" aria-label="Filters">
+            <details className="sq-filter">
+              <summary>Availability <ChevronDown size={14} /></summary>
+              <div className="sq-filter__panel">
+                <label><input type="checkbox" checked={inStock} onChange={(event) => { setInStock(event.target.checked); resetPage(); }} /> In stock <span>{products.filter((product) => product.available).length}</span></label>
+                <label><input type="checkbox" checked={outOfStock} onChange={(event) => { setOutOfStock(event.target.checked); resetPage(); }} /> Out of stock <span>{products.filter((product) => !product.available).length}</span></label>
+                <button type="button" onClick={() => { setInStock(false); setOutOfStock(false); resetPage(); }}>Clear</button>
+              </div>
+            </details>
+            <details className="sq-filter">
+              <summary>Price <ChevronDown size={14} /></summary>
+              <div className="sq-filter__panel sq-filter__price">
+                <div>
+                  <label><span>$</span><input type="number" min={0} max={highestPrice / 100} value={minimumPrice / 100} onChange={(event) => { setMinimumPrice(Math.max(0, Number(event.target.value) * 100)); resetPage(); }} aria-label="Low price" /></label>
+                  <span>to</span>
+                  <label><span>$</span><input type="number" min={0} max={highestPrice / 100} value={maximumPrice / 100} onChange={(event) => { setMaximumPrice(Math.max(0, Number(event.target.value) * 100)); resetPage(); }} aria-label="High price" /></label>
+                </div>
+                <p>The highest price is {formatMoney(highestPrice)}</p>
+                <button type="button" onClick={() => { setMinimumPrice(0); setMaximumPrice(highestPrice); resetPage(); }}>Clear</button>
+              </div>
+            </details>
+            {(inStock || outOfStock || minimumPrice > 0 || maximumPrice < highestPrice) && <button className="sq-clear-all" type="button" onClick={clearFilters}>Clear all</button>}
+          </div>
+          <p className="sq-collection-count" role="status">{filtered.length} items</p>
+          <label className="sq-collection-sort">Sort
+            <select value={sort} onChange={(event) => { const nextSort = event.target.value as SortOrder; setSort(nextSort); setPage(1); updateUrl(1, nextSort); }}>
+              <option value="featured">Most relevant</option>
+              <option value="title-ascending">Alphabetically, A-Z</option>
+              <option value="title-descending">Alphabetically, Z-A</option>
+              <option value="price-ascending">Price, low to high</option>
+              <option value="price-descending">Price, high to low</option>
+            </select>
+          </label>
+        </div>
+        {visibleProducts.length ? (
+          <div className="sq-product-grid">{visibleProducts.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+        ) : (
+          <div className="sq-collection-empty"><h2>No products found</h2><p>Try changing or clearing the filters.</p><button type="button" onClick={clearFilters}>Clear filters</button></div>
+        )}
+        {pageCount > 1 && (
+          <nav className="sq-pagination" aria-label="Pagination">
+            <button type="button" onClick={() => changePage(currentPage - 1)} disabled={currentPage === 1} aria-label="Previous page"><ChevronLeft size={18} /></button>
+            {Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) => (
+              <button key={pageNumber} type="button" className={pageNumber === currentPage ? 'is-current' : ''} onClick={() => changePage(pageNumber)} aria-label={`Go to page ${pageNumber}`} aria-current={pageNumber === currentPage ? 'page' : undefined}>{pageNumber}</button>
+            ))}
+            <button type="button" onClick={() => changePage(currentPage + 1)} disabled={currentPage === pageCount} aria-label="Next page"><ChevronRight size={18} /></button>
+          </nav>
+        )}
+      </section>
+    </>
+  );
+}
+
+
+========== data/source/home.json ==========
+{
+  "path": "/",
+  "title": "DRONEX | DJI Enterprise Drones – Matrice 4T, 4E & M400",
+  "sections": [
+    {
+      "id": "",
+      "heading": "DJI Matrice standard kits"
+    },
+    {
+      "id": "",
+      "heading": "DRONEX – DJI Enterprise Drones in California Stock.  DJI Matrice 4T From $5,800"
+    },
+    {
+      "id": "",
+      "heading": "Matrice 400 + H30T, Matrice 4T or 4TD?"
+    },
+    {
+      "id": "",
+      "heading": "Shop by model"
+    },
+    {
+      "id": "",
+      "heading": "Featured enterprise payloads"
+    },
+    {
+      "id": "",
+      "heading": "Find your accessories."
+    },
+    {
+      "id": "",
+      "heading": "Shop by application"
+    },
+    {
+      "id": "",
+      "heading": "Guides & insights"
+    },
+    {
+      "id": "",
+      "heading": "Meet Victor Li"
+    },
+    {
+      "id": "",
+      "heading": "Free shipping to the lower 48 states"
+    },
+    {
+      "id": "",
+      "heading": "Find the drone for your work."
+    }
+  ]
+}
+
+========== data/source/blog.json ==========
+{
+  "path": "/blogs/guides",
+  "title": "Guides & Insights"
+}
+
+========== data/collections/index.json ==========
+[
+  {
+    "handle": "accessories",
+    "path": "/collections/accessories",
+    "title": "Accessories",
+    "introHtmlLength": 11221,
+    "contentHtmlLength": 368630,
+    "productCount": 21
+  },
+  {
+    "handle": "all",
+    "path": "/collections/all",
+    "title": "Products",
+    "introHtmlLength": 10021,
+    "contentHtmlLength": 416671,
+    "productCount": 59
+  },
+  {
+    "handle": "autel-drones",
+    "path": "/collections/autel-drones",
+    "title": "Autel Drones",
+    "introHtmlLength": 12603,
+    "contentHtmlLength": 120645,
+    "productCount": 2
+  },
+  {
+    "handle": "batteries",
+    "path": "/collections/batteries",
+    "title": "Batteries & Charging",
+    "introHtmlLength": 12328,
+    "contentHtmlLength": 373480,
+    "productCount": 18
+  },
+  {
+    "handle": "dji-matrice-4-series",
+    "path": "/collections/dji-matrice-4-series",
+    "title": "DJI Matrice 4 Series",
+    "introHtmlLength": 11533,
+    "contentHtmlLength": 186511,
+    "productCount": 6
+  },
+  {
+    "handle": "dji-matrice-400-series",
+    "path": "/collections/dji-matrice-400-series",
+    "title": "DJI Matrice 400 Series",
+    "introHtmlLength": 28466,
+    "contentHtmlLength": 424006,
+    "productCount": 21
+  },
+  {
+    "handle": "dji-matrice-4e",
+    "path": "/collections/dji-matrice-4e",
+    "title": "DJI Matrice 4E",
+    "introHtmlLength": 26499,
+    "contentHtmlLength": 395000,
+    "productCount": 19
+  },
+  {
+    "handle": "dji-matrice-4t",
+    "path": "/collections/dji-matrice-4t",
+    "title": "DJI Matrice 4T",
+    "introHtmlLength": 26532,
+    "contentHtmlLength": 393768,
+    "productCount": 19
+  },
+  {
+    "handle": "dji-matrice-4td",
+    "path": "/collections/dji-matrice-4td",
+    "title": "DJI Matrice 4TD",
+    "introHtmlLength": 24756,
+    "contentHtmlLength": 365842,
+    "productCount": 17
+  },
+  {
+    "handle": "dji-matrice-5t",
+    "path": "/collections/dji-matrice-5t",
+    "title": "DJI Matrice 5T (M5T) Drones & Batteries",
+    "introHtmlLength": 18362,
+    "contentHtmlLength": 190918,
+    "productCount": 7
+  },
+  {
+    "handle": "dji-matrice-5td-dock-4-al2d-as2d",
+    "path": "/collections/dji-matrice-5td-dock-4-al2d-as2d",
+    "title": "DJI Matrice 5TD (Dock 4) – AL2D & AS2D",
+    "introHtmlLength": 10486,
+    "contentHtmlLength": 106470,
+    "productCount": 2
+  },
+  {
+    "handle": "drones",
+    "path": "/collections/drones",
+    "title": "Drones",
+    "introHtmlLength": 10511,
+    "contentHtmlLength": 314071,
+    "productCount": 15
+  },
+  {
+    "handle": "inspection-drones",
+    "path": "/collections/inspection-drones",
+    "title": "Inspection Drones",
+    "introHtmlLength": 10334,
+    "contentHtmlLength": 215937,
+    "productCount": 9
+  },
+  {
+    "handle": "lidar-mapping-payloads",
+    "path": "/collections/lidar-mapping-payloads",
+    "title": "LiDAR & Mapping Payloads",
+    "introHtmlLength": 11639,
+    "contentHtmlLength": 130546,
+    "productCount": 3
+  },
+  {
+    "handle": "payloads",
+    "path": "/collections/payloads",
+    "title": "Payloads",
+    "introHtmlLength": 10354,
+    "contentHtmlLength": 310152,
+    "productCount": 15
+  },
+  {
+    "handle": "public-safety-drones",
+    "path": "/collections/public-safety-drones",
+    "title": "Public Safety Drones",
+    "introHtmlLength": 10168,
+    "contentHtmlLength": 217122,
+    "productCount": 8
+  },
+  {
+    "handle": "search-rescue-drones",
+    "path": "/collections/search-rescue-drones",
+    "title": "Search & Rescue Drones",
+    "introHtmlLength": 10185,
+    "contentHtmlLength": 213532,
+    "productCount": 8
+  },
+  {
+    "handle": "surveying-mapping-drones",
+    "path": "/collections/surveying-mapping-drones",
+    "title": "Surveying & Mapping Drones",
+    "introHtmlLength": 10468,
+    "contentHtmlLength": 222832,
+    "productCount": 9
+  },
+  {
+    "handle": "thermal-public-safety-payloads",
+    "path": "/collections/thermal-public-safety-payloads",
+    "title": "Thermal & Public Safety Payloads",
+    "introHtmlLength": 10206,
+    "contentHtmlLength": 215040,
+    "productCount": 9
+  }
+]
+
+========== data/audit/site-inventory.json ==========
+{
+  "keys": [
+    "source",
+    "scannedAt",
+    "scope",
+    "counts",
+    "pages",
+    "completedExtractionAt",
+    "replicatedCounts",
+    "completedReplicationAt"
+  ],
+  "counts": {
+    "home": 1,
+    "product": 59,
+    "page": 10,
+    "collection": 19,
+    "blog": 1,
+    "article": 38,
+    "policy": 4,
+    "utility": 2,
+    "variants": 111,
+    "assets": 496,
+    "missingAssets": 0,
+    "extractionFailures": 0
+  },
+  "pages": [
+    {
+      "type": "home",
+      "path": "/",
+      "name": "DRONEX – DJI Enterprise Drones in California Stock. DJI Matrice 4TFrom $5,800",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "blog",
+      "path": "/blogs/guides",
+      "name": "Guides & Insights",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/d-rtk-3-survey-workflow-matrice-4e-matrice-400-l3-p1",
+      "name": "D-RTK 3 Survey Workflow: High-Accuracy Mapping with Matrice 4E, Matrice 400, L3 and P1",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-al1-spotlight-as1-speaker-matrice-4-uses",
+      "name": "DJI AL1 Spotlight and AS1 Speaker: 6 Ways to Use Them on the Matrice 4 Series",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-dock-4-matrice-5td-specs-applications",
+      "name": "DJI Dock 4 & Matrice 5TD: Specs, Battery Swapping & Applications",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-dock-4-vs-dock-3-matrice-5td-vs-matrice-4td",
+      "name": "DJI Dock 4 vs Dock 3 and Matrice 5TD vs Matrice 4TD: Full Specs Comparison (2026)",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-enterprise-drone-battery-compatibility-guide",
+      "name": "DJI Enterprise Battery Guide: M4T, M4E, M4TD, M5T & M400",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-flycart-100-aerial-lifting-guide",
+      "name": "DJI FlyCart 100 Aerial Lifting: Moving Heavy Loads Where Trucks Can't Go",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-flycart-100-batteries-planning-a-db2212-rotation",
+      "name": "DJI FlyCart 100 Batteries: Planning a DB2212 Rotation",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-flycart-100-what-the-28-000-package-includes",
+      "name": "DJI FlyCart 100: What the $28,000 Package Includes",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4-obstacle-sensing-module-4e-4t-4d-4td",
+      "name": "DJI Matrice 4 Obstacle Sensing Module: What It Adds to the 4E, 4T, 4D and 4TD",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-400-aircraft-only-vs-standard-kit",
+      "name": "Replacing a DJI Matrice 400? What to Reuse and Which Kit to Buy",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-400-bundle-payload-buying-guide",
+      "name": "DJI Matrice 400 Buying Guide: Batteries, Payloads & Controllers",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-400-camera-payload-industry-guide",
+      "name": "DJI Matrice 400 Camera & Payload Guide: H30T, L3, P1 and Industry Uses",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-400-payloads-s1-v1-h30t-l3-p1-applications",
+      "name": "DJI Matrice 400 Payload Guide: Zenmuse S1, V1, H30T, L3 & P1 Applications",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4e-network-rtk-vs-d-rtk-3",
+      "name": "Does the DJI Matrice 4E Need a D-RTK 3 Base Station?",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4t-4e-charging-hubs-200w-vs-300w",
+      "name": "DJI Matrice 4T and 4E Charging Hubs Compared for a 90-Minute Break",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4t-international-version-warranty-usa",
+      "name": "Does the International-Version DJI Matrice 4T Have a Warranty in the U.S.?",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4t-price-usa",
+      "name": "DJI Matrice 4T Price in the U.S. (2026): Cost, What’s Included & Accessories",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4t-setup-guide",
+      "name": "DJI Matrice 4T Setup Guide: Activation, First Flight & Thermal Settings",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4t-vs-4e-buying-guide",
+      "name": "DJI Matrice 4T vs 4E: Thermal Inspection or Mapping?",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4t-vs-4td-vs-5t-comparison",
+      "name": "DJI Matrice 4T vs 4TD vs 5T: Which Thermal Drone Should You Buy? (2026)",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4t-vs-4td-vs-5t-vs-5td-comparison",
+      "name": "DJI Matrice 4T vs 4TD vs 5T vs 5TD: Specs, Applications & Which to Choose (2026)",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4t-vs-autel-evo-max-4t-v2",
+      "name": "DJI Matrice 4T vs Autel EVO Max 4T V2: Specs, Performance & Field Comparison",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-4td-without-dock-3",
+      "name": "Can You Fly the DJI Matrice 4TD Without Dock 3? What to Buy",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-5t-first-flight-guide-for-pre-activated-m5t-kits",
+      "name": "DJI Matrice 5T First Flight Guide for Pre-Activated M5T Kits",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-5t-price-usa",
+      "name": "DJI Matrice 5T Price in the U.S. (2026): Cost, What’s Included & Accessories",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-5t-shipping-delay-charger-update",
+      "name": "DJI Matrice 5T Availability Update",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-5t-thermal-drone-applications",
+      "name": "DJI Matrice 5T Applications: 1K Thermal Drone for Wildlife, Power Line, Solar & Security",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-5t-vs-4t-thermal-drone-comparison",
+      "name": "DJI Matrice 5T vs 4T: Which Thermal Drone Should You Buy?",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-5t-vs-matrice-5td-specs-applications",
+      "name": "DJI Matrice 5T vs Matrice 5TD: Specs Comparison & Applications (2026)",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-matrice-5td-vs-4td-dock-4-vs-dock-3-comparison",
+      "name": "DJI Dock 4 & Matrice 5TD vs. DJI Dock 3 & Matrice 4TD: Which Autonomous System Fits Your Operation?",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-o4-ground-station-applications",
+      "name": "DJI O4 Ground Station Applications: Extend Drone Range for Inspection, Mapping & Public Safety",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-zenmuse-l3-lidar-mapping-accuracy-applications",
+      "name": "DJI Zenmuse L3 LiDAR Mapping: Survey Accuracy & Real-World Applications",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/dji-zenmuse-p1-mapping-oblique-photogrammetry-orthomosaic",
+      "name": "DJI Zenmuse P1 for Mapping: Orthomosaic, Oblique Photogrammetry & 3D Modeling",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/matrice-400-h30t-vs-matrice-4t-vs-matrice-4td",
+      "name": "DJI Matrice 400 + Zenmuse H30T vs Matrice 4T vs Matrice 4TD: Specs & Operational Efficiency",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/matrice-400-h30t-vs-matrice-4t-vs-matrice-5t",
+      "name": "DJI Matrice 400 + Zenmuse H30T vs Matrice 4T vs Matrice 5T: Thermal Drone Comparison (2026)",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/matrice-400-zenmuse-l3-lidar-mapping-beginners-guide",
+      "name": "DJI Matrice 400 + Zenmuse L3 LiDAR Mapping for Beginners: Step-by-Step Workflow & Example Projects",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/matrice-400-zenmuse-p1-vs-matrice-4e-mapping-efficiency",
+      "name": "DJI Matrice 400 + Zenmuse P1 vs Matrice 4E: Mapping & Oblique Photogrammetry Efficiency",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "article",
+      "path": "/blogs/guides/zenmuse-h30t-vs-matrice-5t-vs-matrice-4t-camera-lens-specs",
+      "name": "DJI Zenmuse H30T vs Matrice 5T vs Matrice 4T: Camera & Lens Specs Compared",
+      "primaryNav": "Support",
+      "secondaryNav": "Guides & insights",
+      "tertiaryNav": null
+    },
+    {
+      "type": "utility",
+      "path": "/cart",
+      "name": "cart",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/accessories",
+      "name": "Accessories",
+      "primaryNav": "Accessories",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/autel-drones",
+      "name": "Autel Drones",
+      "primaryNav": "Drones",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/batteries",
+      "name": "Batteries & Charging",
+      "primaryNav": "Batteries & Charging",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/dji-matrice-4-series",
+      "name": "DJI Matrice 4 Series",
+      "primaryNav": "Drones",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/dji-matrice-400-series",
+      "name": "DJI Matrice 400 Series",
+      "primaryNav": "Drones",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/dji-matrice-4e",
+      "name": "DJI Matrice 4E",
+      "primaryNav": "Drones",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/dji-matrice-4t",
+      "name": "DJI Matrice 4T",
+      "primaryNav": "Drones",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/dji-matrice-4td",
+      "name": "DJI Matrice 4TD",
+      "primaryNav": "Drones",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/dji-matrice-5t",
+      "name": "DJI Matrice 5T (M5T) Drones & Batteries",
+      "primaryNav": "Drones",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/dji-matrice-5td-dock-4-al2d-as2d",
+      "name": "DJI Matrice 5TD (Dock 4) – AL2D & AS2D",
+      "primaryNav": "Docks",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/drones",
+      "name": "Drones",
+      "primaryNav": "Drones",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/inspection-drones",
+      "name": "Inspection Drones",
+      "primaryNav": "Solutions",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/lidar-mapping-payloads",
+      "name": "LiDAR & Mapping Payloads",
+      "primaryNav": "Payloads",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/payloads",
+      "name": "Payloads",
+      "primaryNav": "Payloads",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/public-safety-drones",
+      "name": "Public Safety Drones",
+      "primaryNav": "Solutions",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/search-rescue-drones",
+      "name": "Search & Rescue Drones",
+      "primaryNav": "Solutions",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/surveying-mapping-drones",
+      "name": "Surveying & Mapping Drones",
+      "primaryNav": "Solutions",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/thermal-public-safety-payloads",
+      "name": "Thermal & Public Safety Payloads",
+      "primaryNav": "Payloads",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/about-sq-drones",
+      "name": "About DRONEX (by SkyQuest UAV Tech Inc.)",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/business-government-purchasing",
+      "name": "Business & Government Purchasing",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/contact",
+      "name": "Contact Us",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/data-sharing-opt-out",
+      "name": "Your Privacy Choices",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/frequently-asked-questions",
+      "name": "Frequently Asked Questions",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/pre-shipment-verification",
+      "name": "Pre-Shipment Photos & Serial Number",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/sq-rewards",
+      "name": "DX Rewards: Points, VIP, Referrals & Review Rewards",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/sq-shield",
+      "name": "DX Shield Lifecycle Protection",
+      "primaryNav": "DX Shield",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/technical-services",
+      "name": "Technical Services",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "page",
+      "path": "/pages/wholesale-registration",
+      "name": "Wholesale Registration",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "policy",
+      "path": "/policies/privacy-policy",
+      "name": "Privacy policy",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "policy",
+      "path": "/policies/refund-policy",
+      "name": "Refund policy",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "policy",
+      "path": "/policies/shipping-policy",
+      "name": "Shipping policy",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "policy",
+      "path": "/policies/terms-of-service",
+      "name": "Terms of service",
+      "primaryNav": "Support",
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/autel-evo-max-4t-v2-smart-battery",
+      "name": "Autel EVO MAX 4T V2 Smart Battery",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/autel-evo-max-4t-v2-thermal-drone-bundle-1-5-batteries",
+      "name": "Autel EVO MAX 4T V2 Thermal Drone | Standard Bundle (1–5 Batteries)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-al1-spotlight-as1-speaker-bundle",
+      "name": "DJI AL1 Spotlight + AS1 Speaker Bundle – Matrice 4 Series",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-al1-spotlight-m4t-m4e-m4d-m4td",
+      "name": "DJI AL1 Spotlight – M4T / M4E / M4D / M4TD",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-al2-spotlight-for-matrice-5t-m5t",
+      "name": "DJI AL2 Spotlight for Matrice 5T (M5T)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-ap100-parachute-matrice-400",
+      "name": "DJI AP100 Parachute for Matrice 400 - New",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-as1-speaker-only-for-matrice-4t-4e-4d-4td",
+      "name": "DJI AS1 Speaker Only for Matrice 4T / 4E / 4D / 4TD",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-as2-speaker-for-matrice-5t-m5t",
+      "name": "DJI AS2 Speaker for Matrice 5T (M5T)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-bs100-intelligent-battery-station-for-matrice-400-tb100",
+      "name": "DJI BS100 Intelligent Battery Station for Matrice 400 TB100",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-d-rtk-3-multifunctional-station-optional-tripod",
+      "name": "DJI D-RTK 3 Multifunctional Station | Optional Tripod",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-db2212-intelligent-flight-battery-for-flycart-100-fc100",
+      "name": "DJI DB2212 Intelligent Flight Battery for FlyCart 100 (FC100)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-dock-3-pre-order",
+      "name": "DJI Dock 3 Pre-Order – 20% Deposit (Dock 3 or Dock 3 + Matrice 4TD)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-dock-4-pre-order",
+      "name": "DJI Dock 4 Pre-Order – 20% Deposit (Dock 4 or Dock 4 + Matrice 5TD)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-flycart-100-fc100",
+      "name": "DJI FlyCart 100 (FC100) Heavy-Lift Delivery Drone with Integrated Parachute",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-inspire-3-x9-8k-air-china-version",
+      "name": "DJI Inspire 3 Cinema Drone | X9-8K Air Full Package | China Mainland Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-manifold-3-onboard-computing-platform",
+      "name": "DJI Manifold 3 Onboard Computing Platform",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4-series-obstacle-sensing-module",
+      "name": "DJI Matrice 4 Series Obstacle Sensing Module",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-400-dual-gimbal-connector",
+      "name": "DJI Matrice 400 Dual Gimbal Connector",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-400-rtk-aircraft-controller",
+      "name": "DJI Matrice 400 RTK (M400) Enterprise Drone | Aircraft + Controller | International Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-400-rtk-standard-bundle-1-tb100-battery-bs100-battery-station",
+      "name": "DJI Matrice 400 RTK (M400) Enterprise Drone | Standard Bundle | International Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-400-third-gimbal-connector",
+      "name": "DJI Matrice 400 Third Gimbal Connector",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4d-4td-carrying-case",
+      "name": "Genuine DJI Matrice 4D / 4TD Carrying Case – New, Unused Kit Take-Off",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4d-4td-charger-charging-hub-set",
+      "name": "DJI Matrice 4D / 4TD Charger & Charging Hub Set",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4e-aircraft-only",
+      "name": "DJI Matrice 4E (M4E) Mapping Drone | Aircraft Only | International Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4e-mapping-drone-bundle-1-5-batteries",
+      "name": "DJI Matrice 4E (M4E) Mapping Drone | Standard Bundle | International Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4t-4e-charger-charging-hub",
+      "name": "DJI Matrice 4T / 4E Charger & Charging Hub",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4t-aircraft-only",
+      "name": "DJI Matrice 4T (M4T) Thermal Drone | Aircraft Only | International Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4t-standard-bundle-1-5-batteries",
+      "name": "DJI Matrice 4T (M4T) Thermal Drone | Standard Bundle | International Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4td-m4td-aircraft-only",
+      "name": "DJI Matrice 4TD (M4TD) Thermal Drone | Aircraft Only | International Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-4td-standard-bundle-1-5-batteries",
+      "name": "DJI Matrice 4TD (M4TD) Thermal Drone | Standard Bundle | International Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-5-series-battery-m5t",
+      "name": "DJI Matrice 5 Series Intelligent Flight Battery for Matrice 5T (M5T)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-5t",
+      "name": "DJI Matrice 5T (M5T) Thermal Drone | Aircraft | International Version",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-5t-al2-spotlight-as2-speaker-bundle",
+      "name": "DJI Matrice 5T (M5T) 1-Battery Kit with AL2 Spotlight & AS2 Speaker",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-5td-al2d-as2d-accessory-mount",
+      "name": "DJI Matrice 5TD (M5TD) AL2D Spotlight, AS2D Speaker & Accessory Mount",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-matrice-5td-m5td-intelligent-flight-battery-for-dock-4-260-wh",
+      "name": "DJI Matrice 5TD (M5TD) Intelligent Flight Battery for Dock 4 – 260 Wh",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-o4-ground-station-enterprise-video-transmission-rtk-relay",
+      "name": "DJI O4 Ground Station | Enterprise Video Transmission & RTK Relay",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-rc-plus-2-enterprise-remote-controller-for-matrice-4t-4e-4d-4td",
+      "name": "DJI RC Plus 2 Enterprise Remote Controller for Matrice 400 / 4T / 4E / 4D / 4TD / Dock 3",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-tb100-intelligent-flight-battery-for-matrice-400-m400",
+      "name": "DJI TB100 Intelligent Flight Battery for Matrice 400 (M400)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-terra-full-featured-license",
+      "name": "DJI Terra Full-Featured License Activation Code | 6-Month or Lifetime",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk",
+      "name": "DJI Zenmuse H30T Thermal Camera Payload for Matrice 400 / 350 RTK / 300 RTK",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-zenmuse-l2-lidar",
+      "name": "DJI Zenmuse L2 LiDAR Payload - New, Activated",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400",
+      "name": "DJI Zenmuse L3 LiDAR Mapping Payload for Matrice 400",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-zenmuse-p1",
+      "name": "DJI Zenmuse P1 45MP Full-Frame Mapping Camera with 35mm Lens – New",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-zenmuse-s1-spotlight-for-matrice-400",
+      "name": "DJI Zenmuse S1 Spotlight for Matrice 400, 350 RTK & 300 RTK",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/dji-zenmuse-v1-speaker-for-matrice-400-350-rtk-300-rtk",
+      "name": "DJI Zenmuse V1 Speaker for Matrice 400 / 350 RTK / 300 RTK",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/genuine-dji-matrice-4-series-battery-3-pack-m4t-m4e",
+      "name": "Genuine DJI Matrice 4 Series Battery 3-Pack – M4T / M4E",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/genuine-dji-matrice-4-series-battery-m4t-m4e",
+      "name": "Genuine DJI Matrice 4 Series Battery – M4T / M4E",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/genuine-dji-matrice-400-2510f-propeller-pair-cw-ccw",
+      "name": "Genuine DJI Matrice 400 2510F Propeller Pair (CW + CCW)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/genuine-dji-matrice-4d-series-battery-3-pack-for-m4d-m4td",
+      "name": "Genuine DJI Matrice 4D Series Battery 3-Pack for M4D / M4TD",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/genuine-dji-matrice-4d-series-battery-m4d-m4td",
+      "name": "Genuine DJI Matrice 4D Series Battery – M4D / M4TD",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/genuine-dji-matrice-4t-4e-carrying-case",
+      "name": "Genuine DJI Matrice 4T / 4E Carrying Case",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/genuine-dji-matrice-4t-4e-propellers",
+      "name": "Genuine DJI Matrice 4T / 4E Propellers",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/genuine-dji-tb100-intelligent-flight-battery-3-pack-for-matrice-400",
+      "name": "Genuine DJI TB100 Intelligent Flight Battery 3-Pack for Matrice 400",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/lktop-200w-smart-charging-hub-dji-matrice-4t-4e",
+      "name": "LKTOP 200W 3-Channel Smart Charging Hub for DJI Matrice 4T / 4E | LCD Display, 3 Charging Modes, USB-C (US Plug)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/lktop-300w-charger-dji-matrice-5t-m5t",
+      "name": "LKTOP 300W 3-Channel Charger for DJI Matrice 5T (M5T) Batteries Only, Not for Matrice 4 Series | Pre-Order: Ships Within 30 Business Days",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/lktop-300w-charging-hub-dji-matrice-4d-4td-dock-3",
+      "name": "LKTOP 300W 3-Channel Smart Charging Hub for DJI Matrice 4D / 4TD (Dock 3) | 2\" LCD, 4 Charging Modes, 100W USB-C (US Plug)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/lktop-300w-parallel-charging-hub-dji-matrice-4t-4e",
+      "name": "LKTOP 300W 3-Channel Parallel Charging Hub for DJI Matrice 4T / 4E | LCD Display, 4 Charging Modes, 100W USB-C (US Plug)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/lktop-large-foldable-drone-landing-pad",
+      "name": "LKTOP Large Foldable Drone Landing Pad for DJI Matrice 400 / 350 / 5T / 4T / 4E / 4TD | Double-Sided Gray & Blue, with Stakes & Bag",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "product",
+      "path": "/products/wb37-intelligent-battery-5200mah-for-dji-rc-plus-aftermarket-compatible",
+      "name": "WB37 Intelligent Battery 5200mAh for DJI RC Plus (Aftermarket, Compatible)",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "utility",
+      "path": "/search",
+      "name": "search",
+      "primaryNav": null,
+      "secondaryNav": null,
+      "tertiaryNav": null
+    },
+    {
+      "type": "collection",
+      "path": "/collections/all",
+      "name": "Products"
+    }
+  ]
+}

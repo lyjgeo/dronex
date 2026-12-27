@@ -1,0 +1,11 @@
+'use strict';
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const port = String(process.env.DEPLOY_RUN_PORT || process.env.PORT || 5000);
+if (!/^[0-9]+$/.test(port) || Number(port)<1 || Number(port)>65535) throw new Error("Invalid port: "+port);
+const nextBin = path.resolve(__dirname, '..', 'node_modules', 'next', 'dist', 'bin', 'next');
+const child = spawn(process.execPath, [nextBin, 'dev', '--hostname', '0.0.0.0', '--port', port], { cwd: path.resolve(__dirname, '..'), env: {...process.env, PORT: port}, stdio: 'inherit' });
+let stopping = false;
+for (const signal of ['SIGINT','SIGTERM']) process.on(signal, () => { if (!stopping) { stopping = true; if (child.exitCode === null) child.kill(signal); } });
+child.on('error', error => { console.error('Unable to start Next.js:', error.message); process.exitCode = 1; });
+child.on('exit', (code, signal) => { process.exitCode = code === null ? (signal === 'SIGINT' ? 130 : 1) : code; });

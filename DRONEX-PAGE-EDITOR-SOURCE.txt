@@ -1,0 +1,1230 @@
+DRONEX 页面装修源码核对
+
+
+========== src/lib/admin/store.ts ==========
+import type { Product, ProductVariant } from '../types';
+
+export const ADMIN_STORAGE_KEY = 'dronex-admin-state-v1';
+export const ADMIN_CHANGE_EVENT = 'dx:admin-state-change';
+
+export type AdminProductStatus = 'active' | 'draft' | 'archived';
+
+export interface AdminVariantOverride {
+  price?: number;
+  available?: boolean;
+}
+
+export interface AdminProductOverride {
+  title?: string;
+  status?: AdminProductStatus;
+  available?: boolean;
+  variants?: Record<string, AdminVariantOverride>;
+}
+
+export interface AdminStoreSettings {
+  storeName: string;
+  supportEmail: string;
+  address: string;
+  announcement: string;
+}
+
+export interface HomepageHeroLink {
+  label: string;
+  href: string;
+}
+
+export interface HomepagePopularItem {
+  handle: string;
+  label: string;
+  href: string;
+}
+
+export interface HomepageHeroSettings {
+  eyebrow: string;
+  hiddenTitle: string;
+  titleLine1: string;
+  titleLine2: string;
+  lead: string;
+  buttons: HomepageHeroLink[];
+  warrantyTitle: string;
+  warrantyDescription: string;
+  warrantyHref: string;
+  popularItems: HomepagePopularItem[];
+  microLine1: string;
+  microLine2: string;
+  imageSrc: string;
+  imageAlt: string;
+}
+
+export interface PageContentOverride {
+  title: string;
+  metaTitle: string;
+  description: string;
+  contentHtml: string;
+}
+
+export interface AdminState {
+  version: 1;
+  products: Record<string, AdminProductOverride>;
+  settings: AdminStoreSettings;
+  homepage: HomepageHeroSettings | null;
+  pageOverrides: Record<string, PageContentOverride>;
+  updatedAt: string | null;
+}
+
+export interface AdminRepository {
+  load: () => Promise<AdminState>;
+  save: (state: AdminState) => Promise<void>;
+}
+
+export interface StorefrontVariantRecord {
+  productId: number;
+  variantId: number;
+  handle: string;
+  title: string;
+  variantTitle: string;
+  image: string | null;
+  price: number;
+  compareAtPrice: number | null;
+  available: boolean;
+}
+
+export const defaultAdminSettings: AdminStoreSettings = {
+  storeName: 'DRONEX',
+  supportEmail: 'sales@dronexchina.com',
+  address: 'Dronex China based in Hong Kong',
+  announcement: '',
+};
+
+export const defaultHomepageHeroSettings: HomepageHeroSettings = {
+  eyebrow: 'Thermal imaging · Public safety',
+  hiddenTitle: 'DRONEX – DJI Enterprise Drones in California Stock. ',
+  titleLine1: 'DJI Matrice 4T',
+  titleLine2: 'From $5,800',
+  lead: 'In stock in California. Choose your batteries and accessories. Ships within 24 hours.',
+  buttons: [
+    { label: 'Shop Matrice 4T bundle', href: '/products/dji-matrice-4t-standard-bundle-1-5-batteries' },
+    { label: 'Shop Matrice 400', href: '/collections/dji-matrice-400-series' },
+    { label: 'Find your drone', href: '#drone-finder' },
+  ],
+  warrantyTitle: '1-Year DX Hardware Warranty',
+  warrantyDescription: ' on drones and payloads. DX pays round-trip international shipping and customs.',
+  warrantyHref: '/pages/sq-shield#sq-shield-warranty',
+  popularItems: [
+    { handle: 'dji-matrice-4t-standard-bundle-1-5-batteries', label: 'Matrice 4T standard bundle from $5,800', href: '/products/dji-matrice-4t-standard-bundle-1-5-batteries' },
+    { handle: 'dji-matrice-400-rtk-aircraft-controller', label: 'Matrice 400 with controller and case (battery sold separately) from $8,500', href: '/products/dji-matrice-400-rtk-aircraft-controller' },
+    { handle: 'dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk', label: 'Zenmuse H30T $7,700', href: '/products/dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk' },
+    { handle: 'dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400', label: 'Zenmuse L3 $13,000', href: '/products/dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400' },
+  ],
+  microLine1: 'U.S. Warehouse Stock (24h Dispatch) · 12-Point Pre-Shipment QC · Ships from Chino Hills, CA · Save 3% with Wire/ACH',
+  microLine2: 'International version, activated and unused. See the product listing for package contents and dispatch timing.',
+  imageSrc: '/skyquest/images/sq-drones-home-hero-dji-matrice-lineup-v2-e9c9562152.jpg',
+  imageAlt: 'DJI Matrice 4T, 4TD, 5T and 5TD thermal drones on hand at DRONEX, California',
+};
+
+export function createDefaultAdminState(): AdminState {
+  return {
+    version: 1,
+    products: {},
+    settings: { ...defaultAdminSettings },
+    homepage: null,
+    pageOverrides: {},
+    updatedAt: null,
+  };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function sanitizeStatus(value: unknown): AdminProductStatus | undefined {
+  return value === 'active' || value === 'draft' || value === 'archived' ? value : undefined;
+}
+
+function sanitizeProductOverride(value: unknown): AdminProductOverride | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const override: AdminProductOverride = {};
+  if (typeof record.title === 'string' && record.title.trim()) override.title = record.title.trim();
+  const status = sanitizeStatus(record.status);
+  if (status) override.status = status;
+  if (typeof record.available === 'boolean') override.available = record.available;
+
+  const variants = asRecord(record.variants);
+  if (variants) {
+    override.variants = {};
+    for (const [variantId, variantValue] of Object.entries(variants)) {
+      const variant = asRecord(variantValue);
+      if (!variant) continue;
+      const variantOverride: AdminVariantOverride = {};
+      if (typeof variant.price === 'number' && Number.isFinite(variant.price) && variant.price >= 0) {
+        variantOverride.price = Math.round(variant.price);
+      }
+      if (typeof variant.available === 'boolean') variantOverride.available = variant.available;
+      override.variants[variantId] = variantOverride;
+    }
+  }
+  return override;
+}
+
+function sanitizeHomepage(value: unknown): HomepageHeroSettings | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const fallback = defaultHomepageHeroSettings;
+  const text = (key: keyof HomepageHeroSettings, max = 2000): string =>
+    typeof record[key] === 'string' ? (record[key] as string).slice(0, max) : fallback[key] as string;
+  const buttons = Array.isArray(record.buttons)
+    ? record.buttons.slice(0, 3).map((item, index) => {
+        const entry = asRecord(item);
+        return {
+          label: typeof entry?.label === 'string' ? entry.label.slice(0, 120) : fallback.buttons[index]?.label ?? '',
+          href: typeof entry?.href === 'string' ? entry.href.slice(0, 500) : fallback.buttons[index]?.href ?? '/',
+        };
+      })
+    : fallback.buttons.map((item) => ({ ...item }));
+  while (buttons.length < 3) buttons.push({ ...fallback.buttons[buttons.length] });
+  const popularItems = Array.isArray(record.popularItems)
+    ? record.popularItems.slice(0, 8).map((item, index) => {
+        const entry = asRecord(item);
+        const defaultItem = fallback.popularItems[index] ?? { handle: '', label: '', href: '/' };
+        return {
+          handle: typeof entry?.handle === 'string' ? entry.handle.slice(0, 180) : defaultItem.handle,
+          label: typeof entry?.label === 'string' ? entry.label.slice(0, 240) : defaultItem.label,
+          href: typeof entry?.href === 'string' ? entry.href.slice(0, 500) : defaultItem.href,
+        };
+      })
+    : fallback.popularItems.map((item) => ({ ...item }));
+  return {
+    eyebrow: text('eyebrow', 180),
+    hiddenTitle: text('hiddenTitle', 300),
+    titleLine1: text('titleLine1', 180),
+    titleLine2: text('titleLine2', 180),
+    lead: text('lead', 500),
+    buttons,
+    warrantyTitle: text('warrantyTitle', 180),
+    warrantyDescription: text('warrantyDescription', 500),
+    warrantyHref: text('warrantyHref', 500),
+    popularItems,
+    microLine1: text('microLine1', 500),
+    microLine2: text('microLine2', 500),
+    imageSrc: text('imageSrc', 1000),
+    imageAlt: text('imageAlt', 500),
+  };
+}
+
+function sanitizePageOverrides(value: unknown): Record<string, PageContentOverride> {
+  const record = asRecord(value);
+  const result: Record<string, PageContentOverride> = {};
+  if (!record) return result;
+  for (const [pagePath, pageValue] of Object.entries(record)) {
+    if (!pagePath.startsWith('/') || pagePath.length > 500) continue;
+    const page = asRecord(pageValue);
+    if (!page || typeof page.contentHtml !== 'string') continue;
+    result[pagePath] = {
+      title: typeof page.title === 'string' ? page.title.slice(0, 300) : '',
+      metaTitle: typeof page.metaTitle === 'string' ? page.metaTitle.slice(0, 300) : '',
+      description: typeof page.description === 'string' ? page.description.slice(0, 2000) : '',
+      contentHtml: page.contentHtml,
+    };
+  }
+  return result;
+}
+
+export function sanitizeAdminState(value: unknown): AdminState {
+  const fallback = createDefaultAdminState();
+  const record = asRecord(value);
+  if (!record) return fallback;
+
+  const products = asRecord(record.products);
+  if (products) {
+    for (const [handle, productValue] of Object.entries(products)) {
+      const override = sanitizeProductOverride(productValue);
+      if (override) fallback.products[handle] = override;
+    }
+  }
+
+  const settings = asRecord(record.settings);
+  if (settings) {
+    for (const key of ['storeName', 'supportEmail', 'address', 'announcement'] as const) {
+      if (typeof settings[key] === 'string') fallback.settings[key] = settings[key];
+    }
+  }
+  fallback.homepage = sanitizeHomepage(record.homepage);
+  fallback.pageOverrides = sanitizePageOverrides(record.pageOverrides);
+  if (typeof record.updatedAt === 'string') fallback.updatedAt = record.updatedAt;
+  return fallback;
+}
+
+export const localAdminRepository: AdminRepository = {
+  async load() {
+    try {
+      const stored = window.localStorage.getItem(ADMIN_STORAGE_KEY);
+      return stored ? sanitizeAdminState(JSON.parse(stored) as unknown) : createDefaultAdminState();
+    } catch {
+      return createDefaultAdminState();
+    }
+  },
+  async save(state) {
+    window.localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(state));
+  },
+};
+
+export function getProductStatus(product: Product, override?: AdminProductOverride): AdminProductStatus {
+  return override?.status ?? 'active';
+}
+
+export function applyProductOverride(product: Product, override?: AdminProductOverride): Product {
+  if (!override) return product;
+  const status = getProductStatus(product, override);
+  const productAvailable = override.available ?? product.available;
+  const variants: ProductVariant[] = product.variants.map((variant) => {
+    const variantOverride = override.variants?.[String(variant.id)];
+    return {
+      ...variant,
+      price: variantOverride?.price ?? variant.price,
+      available: status === 'active'
+        && productAvailable
+        && (variantOverride?.available ?? variant.available),
+    };
+  });
+  const prices = variants.map((variant) => variant.price);
+  const priceMin = prices.length ? Math.min(...prices) : product.price_min;
+  const priceMax = prices.length ? Math.max(...prices) : product.price_max;
+  return {
+    ...product,
+    title: override.title ?? product.title,
+    available: status === 'active' && productAvailable && variants.some((variant) => variant.available),
+    price: variants[0]?.price ?? product.price,
+    price_min: priceMin,
+    price_max: priceMax,
+    price_varies: priceMin !== priceMax,
+    variants,
+  };
+}
+
+export function applyStorefrontVariantOverride(
+  record: StorefrontVariantRecord,
+  override?: AdminProductOverride,
+): StorefrontVariantRecord {
+  if (!override) return record;
+  const variantOverride = override.variants?.[String(record.variantId)];
+  const published = (override.status ?? 'active') === 'active';
+  return {
+    ...record,
+    title: override.title ?? record.title,
+    price: variantOverride?.price ?? record.price,
+    available: published
+      && (override.available ?? true)
+      && (variantOverride?.available ?? record.available),
+  };
+}
+
+export function isPublished(override?: AdminProductOverride): boolean {
+  return (override?.status ?? 'active') === 'active';
+}
+
+export function formatMoney(cents: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+  }).format(cents / 100);
+}
+
+export function formatStorefrontMoney(cents: number): string {
+  return `${formatMoney(cents)} USD`;
+}
+
+export function toPriceInput(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+export function fromPriceInput(value: string): number | null {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.round(parsed * 100);
+}
+
+
+========== src/components/admin-provider.tsx ==========
+'use client';
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  ADMIN_CHANGE_EVENT,
+  ADMIN_STORAGE_KEY,
+  createDefaultAdminState,
+  localAdminRepository,
+  sanitizeAdminState,
+  type AdminProductOverride,
+  type AdminState,
+  type AdminStoreSettings,
+  type HomepageHeroSettings,
+  type PageContentOverride,
+} from '../lib/admin/store';
+import { getSupabaseClient } from '../lib/supabase/client';
+
+interface AdminContextValue {
+  state: AdminState;
+  isLoaded: boolean;
+  storageError: string | null;
+  dataSource: 'local' | 'supabase';
+  saveStatus: 'idle' | 'saving' | 'saved' | 'error';
+  updateProduct: (handle: string, override: AdminProductOverride) => void;
+  resetProduct: (handle: string) => void;
+  updateSettings: (settings: AdminStoreSettings) => void;
+  updateHomepage: (settings: HomepageHeroSettings) => void;
+  resetHomepage: () => void;
+  updatePage: (pagePath: string, override: PageContentOverride) => void;
+  resetPage: (pagePath: string) => void;
+  resetAll: () => void;
+}
+
+const AdminContext = createContext<AdminContextValue | null>(null);
+
+export function AdminProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AdminState>(createDefaultAdminState);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [dataSource, setDataSource] = useState<'local' | 'supabase'>('local');
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        setDataSource('supabase');
+        const { data, error } = await supabase
+          .from('storefront_admin_state')
+          .select('state')
+          .eq('singleton', true)
+          .maybeSingle();
+        if (error) throw new Error(`Supabase 数据读取失败：${error.message}`);
+        if (!active) return;
+        setState(data?.state ? sanitizeAdminState(data.state as unknown) : createDefaultAdminState());
+      } else {
+        setDataSource('local');
+        const localState = await localAdminRepository.load();
+        if (!active) return;
+        setState(localState);
+      }
+      if (active) {
+        setStorageError(null);
+        setIsLoaded(true);
+      }
+    })().catch((error: unknown) => {
+      if (!active) return;
+      if (getSupabaseClient()) {
+        setDataSource('supabase');
+        setState(createDefaultAdminState());
+      }
+      setStorageError(error instanceof Error ? error.message : '读取店铺数据失败。');
+      setIsLoaded(true);
+    });
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== ADMIN_STORAGE_KEY) return;
+      try {
+        setState(event.newValue ? sanitizeAdminState(JSON.parse(event.newValue) as unknown) : createDefaultAdminState());
+      } catch {
+        setState(createDefaultAdminState());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      active = false;
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const commit = useCallback((recipe: (current: AdminState) => AdminState) => {
+    setState((current) => {
+      const next = { ...recipe(current), updatedAt: new Date().toISOString() };
+      setSaveStatus('saving');
+      saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
+        const supabase = getSupabaseClient();
+        if (supabase) {
+          const { data: userData, error: userError } = await supabase.auth.getUser();
+          if (userError || !userData.user) {
+            throw new Error('请先使用管理员账号登录后再保存。');
+          }
+          const { error } = await supabase.from('storefront_admin_state').upsert({
+            singleton: true,
+            state: next,
+            updated_at: next.updatedAt,
+            updated_by: userData.user.id,
+          }, { onConflict: 'singleton' });
+          if (error) throw new Error(`Supabase 保存失败：${error.message}`);
+          setDataSource('supabase');
+        }
+        if (supabase) {
+          try {
+            await localAdminRepository.save(next);
+          } catch {
+            // The local cache is optional; the authoritative Supabase save has already succeeded.
+          }
+        } else {
+          await localAdminRepository.save(next);
+        }
+        setStorageError(null);
+        setSaveStatus('saved');
+      }).catch((error: unknown) => {
+        setStorageError(error instanceof Error ? error.message : '保存失败，请检查数据库连接。');
+        setSaveStatus('error');
+      });
+      window.dispatchEvent(new CustomEvent<AdminState>(ADMIN_CHANGE_EVENT, { detail: next }));
+      return next;
+    });
+  }, []);
+
+  const updateProduct = useCallback((handle: string, override: AdminProductOverride) => {
+    commit((current) => {
+      const previous = current.products[handle] ?? {};
+      return {
+        ...current,
+        products: {
+          ...current.products,
+          [handle]: {
+            ...previous,
+            ...override,
+            variants: {
+              ...previous.variants,
+              ...override.variants,
+            },
+          },
+        },
+      };
+    });
+  }, [commit]);
+
+  const resetProduct = useCallback((handle: string) => {
+    commit((current) => {
+      const products = { ...current.products };
+      delete products[handle];
+      return { ...current, products };
+    });
+  }, [commit]);
+
+  const updateSettings = useCallback((settings: AdminStoreSettings) => {
+    commit((current) => ({ ...current, settings }));
+  }, [commit]);
+
+  const updateHomepage = useCallback((homepage: HomepageHeroSettings) => {
+    commit((current) => ({ ...current, homepage }));
+  }, [commit]);
+
+  const resetHomepage = useCallback(() => {
+    commit((current) => ({ ...current, homepage: null }));
+  }, [commit]);
+
+  const updatePage = useCallback((pagePath: string, override: PageContentOverride) => {
+    commit((current) => ({
+      ...current,
+      pageOverrides: {
+        ...current.pageOverrides,
+        [pagePath]: override,
+      },
+    }));
+  }, [commit]);
+
+  const resetPage = useCallback((pagePath: string) => {
+    commit((current) => {
+      const pageOverrides = { ...current.pageOverrides };
+      delete pageOverrides[pagePath];
+      return { ...current, pageOverrides };
+    });
+  }, [commit]);
+
+  const resetAll = useCallback(() => {
+    commit((current) => ({
+      ...createDefaultAdminState(),
+      homepage: current.homepage,
+      pageOverrides: current.pageOverrides,
+    }));
+  }, [commit]);
+
+  const value = useMemo<AdminContextValue>(() => ({
+    state,
+    isLoaded,
+    storageError,
+    dataSource,
+    saveStatus,
+    updateProduct,
+    resetProduct,
+    updateSettings,
+    updateHomepage,
+    resetHomepage,
+    updatePage,
+    resetPage,
+    resetAll,
+  }), [dataSource, isLoaded, resetAll, resetHomepage, resetPage, resetProduct, saveStatus, state, storageError, updateHomepage, updatePage, updateProduct, updateSettings]);
+
+  return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
+}
+
+export function useAdmin(): AdminContextValue {
+  const context = useContext(AdminContext);
+  if (!context) throw new Error('useAdmin must be used inside AdminProvider');
+  return context;
+}
+
+
+========== src/components/admin/page-editor.tsx ==========
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import pageData from '../../../data/pages/index.json';
+import policyData from '../../../data/policies/index.json';
+import type { PageContentOverride } from '../../lib/admin/store';
+import { useAdmin } from '../admin-provider';
+import { AdminPageHeader, LocalModeNotice } from './ui';
+
+type EditablePage = {
+  path: string;
+  title?: string;
+  metaTitle?: string;
+  description?: string;
+  contentHtml: string;
+  kind: '普通页面' | '政策页面';
+};
+
+const pages: EditablePage[] = [
+  ...(pageData as Array<Omit<EditablePage, 'kind'>>).map((page) => ({ ...page, kind: '普通页面' as const })),
+  ...(policyData as Array<Omit<EditablePage, 'kind'>>).map((page) => ({ ...page, kind: '政策页面' as const })),
+];
+
+function makeForm(page: EditablePage, override?: PageContentOverride): PageContentOverride {
+  return {
+    title: override?.title ?? page.title ?? '',
+    metaTitle: override?.metaTitle ?? page.metaTitle ?? '',
+    description: override?.description ?? page.description ?? '',
+    contentHtml: override?.contentHtml ?? page.contentHtml,
+  };
+}
+
+export function AdminPageEditor() {
+  const { state, isLoaded, updatePage, resetPage, saveStatus, storageError } = useAdmin();
+  const [selectedPath, setSelectedPath] = useState(pages[0]?.path ?? '');
+  const [form, setForm] = useState<PageContentOverride>({
+    title: '', metaTitle: '', description: '', contentHtml: '',
+  });
+
+  const selectedPage = useMemo(
+    () => pages.find((page) => page.path === selectedPath) ?? pages[0],
+    [selectedPath],
+  );
+  const savedOverride = selectedPage ? state.pageOverrides[selectedPage.path] : undefined;
+
+  useEffect(() => {
+    if (!isLoaded || !selectedPage) return;
+    setForm(makeForm(selectedPage, savedOverride));
+  }, [isLoaded, selectedPage, savedOverride]);
+
+  if (!isLoaded || !selectedPage) {
+    return <div className="dx-admin-loading"><span /><p>正在读取页面配置…</p></div>;
+  }
+
+  const original = makeForm(selectedPage, undefined);
+  const dirty = JSON.stringify(form) !== JSON.stringify(makeForm(selectedPage, savedOverride));
+  const save = () => updatePage(selectedPage.path, form);
+  const reset = () => {
+    if (!window.confirm('恢复此页面的原始内容？此操作只影响当前选中的页面。')) return;
+    resetPage(selectedPage.path);
+    setForm(original);
+  };
+
+  return (
+    <>
+      <AdminPageHeader
+        eyebrow="网站内容管理"
+        title="页面装修"
+        description="选择一个现有页面，编辑页面标题、SEO 信息和原始 HTML 正文。图片可通过修改 HTML 中对应的图片地址调整。其他页面不会受影响。"
+        actions={<button className="dx-admin-button" type="button" disabled={!dirty} onClick={save}>保存页面</button>}
+      />
+      <LocalModeNotice />
+      {saveStatus === 'saved' && <div className="dx-admin-save-status is-saved" role="status">页面内容已保存。</div>}
+      {saveStatus === 'saving' && <div className="dx-admin-save-status" role="status">正在保存页面内容…</div>}
+      {saveStatus === 'error' && storageError && <div className="dx-admin__storage-error" role="alert">{storageError}</div>}
+
+      <section className="dx-admin-card dx-admin-form-card" style={{ padding: 20 }}>
+        <div className="dx-admin-settings-fields">
+          <label className="dx-admin-field">
+            <span>选择现有页面</span>
+            <select value={selectedPath} onChange={(event) => setSelectedPath(event.target.value)}>
+              {pages.map((page) => (
+                <option key={page.path} value={page.path}>{page.kind} · {page.title || page.path} ({page.path})</option>
+              ))}
+            </select>
+          </label>
+          <label className="dx-admin-field">
+            <span>页面标题</span>
+            <input value={form.title} maxLength={300} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
+          </label>
+          <label className="dx-admin-field">
+            <span>SEO 标题</span>
+            <input value={form.metaTitle} maxLength={300} onChange={(event) => setForm((current) => ({ ...current, metaTitle: event.target.value }))} />
+          </label>
+          <label className="dx-admin-field">
+            <span>SEO 描述</span>
+            <textarea rows={3} maxLength={2000} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
+          </label>
+          <label className="dx-admin-field">
+            <span>正文 HTML</span>
+            <small>保留原有 HTML 结构、样式、链接和表单。修改文字可直接编辑；修改图片请编辑 img 的 src 地址。不要删除不熟悉的结构代码。</small>
+            <textarea
+              rows={24}
+              spellCheck={false}
+              value={form.contentHtml}
+              onChange={(event) => setForm((current) => ({ ...current, contentHtml: event.target.value }))}
+              style={{ minHeight: 420, fontFamily: 'Consolas, monospace', fontSize: 12, lineHeight: 1.55, whiteSpace: 'pre', overflowX: 'auto' }}
+            />
+            <small>{form.contentHtml.length.toLocaleString('en-US')} 个字符 · {selectedPage.kind}</small>
+          </label>
+        </div>
+      </section>
+
+      <div className="dx-admin-settings-actions">
+        <button className="dx-admin-button" type="button" disabled={!dirty} onClick={save}>保存页面</button>
+        <button className="dx-admin-button is-secondary" type="button" onClick={reset} disabled={!savedOverride}>恢复此页面原始内容</button>
+        <a className="dx-admin-button is-secondary" href={selectedPage.path} target="_blank" rel="noreferrer">打开前台页面</a>
+      </div>
+    </>
+  );
+}
+
+
+========== src/components/source-page.tsx ==========
+'use client';
+
+import { useEffect, useRef } from 'react';
+import type { Product, SourceDocument } from '../lib/types';
+import { useAdmin } from './admin-provider';
+import { StorefrontProductOverride } from './storefront-product-override';
+import { HomepageHeroRuntime } from './homepage-hero-runtime';
+
+interface SourcePageProps {
+  document: SourceDocument;
+  product?: Product;
+  className?: string;
+}
+
+export function SourcePage({ document, product, className = '' }: SourcePageProps) {
+  const { state, isLoaded } = useAdmin();
+  const originalDocumentTitle = useRef<string | null>(null);
+  const pageOverride = state.pageOverrides[document.path];
+  const contentHtml = pageOverride?.contentHtml ?? document.contentHtml;
+
+  const productPayload = product ? {
+    id: product.id,
+    handle: product.handle,
+    title: product.title,
+    featured_image: product.featured_image,
+    variants: product.variants,
+    options: product.options,
+  } : null;
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (originalDocumentTitle.current === null) originalDocumentTitle.current = window.document.title;
+    const heading = window.document.querySelector<HTMLElement>('.sq-source-fragment h1');
+    if (pageOverride) {
+      if (pageOverride.title && heading) heading.textContent = pageOverride.title;
+      if (pageOverride.metaTitle || pageOverride.title) {
+        window.document.title = pageOverride.metaTitle || pageOverride.title;
+      }
+    } else {
+      window.document.title = originalDocumentTitle.current;
+    }
+  }, [contentHtml, document.path, isLoaded, pageOverride?.metaTitle, pageOverride?.title]);
+
+  return (
+    <>
+      <div
+        className={`sq-source-fragment ${className}`}
+        data-source-fragment
+        dangerouslySetInnerHTML={{ __html: contentHtml }}
+      />
+      <HomepageHeroRuntime />
+      {product && (
+        <StorefrontProductOverride product={{
+          handle: product.handle,
+          title: product.title,
+          available: product.available,
+          variants: product.variants,
+        }} />
+      )}
+      {productPayload && (
+        <script
+          id="sq-product-data"
+          type="application/json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(productPayload).replace(/</g, '\\u003c') }}
+        />
+      )}
+    </>
+  );
+}
+
+
+========== src/components/collection-experience.tsx ==========
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { applyProductOverride, isPublished } from '../lib/admin/store';
+import { formatMoney } from '../lib/format';
+import type { Collection, Product } from '../lib/types';
+import { useAdmin } from './admin-provider';
+import { ProductCard } from './product-card';
+
+const PAGE_SIZE = 24;
+export type SortOrder = 'featured' | 'title-ascending' | 'title-descending' | 'price-ascending' | 'price-descending';
+
+interface CollectionExperienceProps {
+  collection: Collection;
+  products: Product[];
+  initialPage?: number;
+  initialSort?: SortOrder;
+}
+
+export function CollectionExperience({ collection, products: sourceProducts, initialPage = 1, initialSort = 'featured' }: CollectionExperienceProps) {
+  const { state: adminState } = useAdmin();
+  const products = useMemo(() => sourceProducts
+    .map((product) => applyProductOverride(product, adminState.products[product.handle]))
+    .filter((product) => isPublished(adminState.products[product.handle])), [adminState.products, sourceProducts]);
+  const highestPrice = Math.max(0, ...products.map((product) => product.price_min));
+  const [inStock, setInStock] = useState(false);
+  const [outOfStock, setOutOfStock] = useState(false);
+  const [minimumPrice, setMinimumPrice] = useState(0);
+  const [maximumPrice, setMaximumPrice] = useState(highestPrice);
+  const [sort, setSort] = useState<SortOrder>(initialSort);
+  const [page, setPage] = useState(Math.max(1, initialPage));
+
+  const filtered = useMemo(() => {
+    const result = products.filter((product) => {
+      if (inStock !== outOfStock) {
+        if (inStock && !product.available) return false;
+        if (outOfStock && product.available) return false;
+      }
+      return product.price_min >= minimumPrice && product.price_min <= maximumPrice;
+    });
+    if (sort === 'title-ascending') return result.sort((a, b) => a.title.localeCompare(b.title));
+    if (sort === 'title-descending') return result.sort((a, b) => b.title.localeCompare(a.title));
+    if (sort === 'price-ascending') return result.sort((a, b) => a.price_min - b.price_min);
+    if (sort === 'price-descending') return result.sort((a, b) => b.price_min - a.price_min);
+    return result;
+  }, [inStock, maximumPrice, minimumPrice, outOfStock, products, sort]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visibleProducts = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const updateUrl = (nextPage: number, nextSort: SortOrder) => {
+    const url = new URL(window.location.href);
+    if (nextPage > 1) url.searchParams.set('page', String(nextPage));
+    else url.searchParams.delete('page');
+    if (nextSort === 'featured') url.searchParams.delete('sort_by');
+    else url.searchParams.set('sort_by', nextSort);
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  };
+  const resetPage = () => {
+    setPage(1);
+    updateUrl(1, sort);
+  };
+  const clearFilters = () => {
+    setInStock(false);
+    setOutOfStock(false);
+    setMinimumPrice(0);
+    setMaximumPrice(highestPrice);
+    resetPage();
+  };
+  const changePage = (nextPage: number) => {
+    setPage(nextPage);
+    updateUrl(nextPage, sort);
+    document.getElementById('sq-collection-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  useEffect(() => {
+    const handleHistory = () => {
+      const params = new URLSearchParams(window.location.search);
+      setPage(Math.max(1, Number(params.get('page')) || 1));
+      const requestedSort = params.get('sort_by') as SortOrder | null;
+      if (requestedSort && ['featured', 'title-ascending', 'title-descending', 'price-ascending', 'price-descending'].includes(requestedSort)) setSort(requestedSort);
+      else setSort('featured');
+    };
+    window.addEventListener('popstate', handleHistory);
+    return () => window.removeEventListener('popstate', handleHistory);
+  }, []);
+
+  return (
+    <>
+      <div className="sq-source-fragment" data-source-fragment dangerouslySetInnerHTML={{ __html: collection.introHtml }} />
+      <section className="sq-collection-results" id="sq-collection-results" aria-label={`${collection.title} products`}>
+        <div className="sq-collection-toolbar">
+          <div className="sq-collection-filters" aria-label="Filters">
+            <details className="sq-filter">
+              <summary>Availability <ChevronDown size={14} /></summary>
+              <div className="sq-filter__panel">
+                <label><input type="checkbox" checked={inStock} onChange={(event) => { setInStock(event.target.checked); resetPage(); }} /> In stock <span>{products.filter((product) => product.available).length}</span></label>
+                <label><input type="checkbox" checked={outOfStock} onChange={(event) => { setOutOfStock(event.target.checked); resetPage(); }} /> Out of stock <span>{products.filter((product) => !product.available).length}</span></label>
+                <button type="button" onClick={() => { setInStock(false); setOutOfStock(false); resetPage(); }}>Clear</button>
+              </div>
+            </details>
+            <details className="sq-filter">
+              <summary>Price <ChevronDown size={14} /></summary>
+              <div className="sq-filter__panel sq-filter__price">
+                <div>
+                  <label><span>$</span><input type="number" min={0} max={highestPrice / 100} value={minimumPrice / 100} onChange={(event) => { setMinimumPrice(Math.max(0, Number(event.target.value) * 100)); resetPage(); }} aria-label="Low price" /></label>
+                  <span>to</span>
+                  <label><span>$</span><input type="number" min={0} max={highestPrice / 100} value={maximumPrice / 100} onChange={(event) => { setMaximumPrice(Math.max(0, Number(event.target.value) * 100)); resetPage(); }} aria-label="High price" /></label>
+                </div>
+                <p>The highest price is {formatMoney(highestPrice)}</p>
+                <button type="button" onClick={() => { setMinimumPrice(0); setMaximumPrice(highestPrice); resetPage(); }}>Clear</button>
+              </div>
+            </details>
+            {(inStock || outOfStock || minimumPrice > 0 || maximumPrice < highestPrice) && <button className="sq-clear-all" type="button" onClick={clearFilters}>Clear all</button>}
+          </div>
+          <p className="sq-collection-count" role="status">{filtered.length} items</p>
+          <label className="sq-collection-sort">Sort
+            <select value={sort} onChange={(event) => { const nextSort = event.target.value as SortOrder; setSort(nextSort); setPage(1); updateUrl(1, nextSort); }}>
+              <option value="featured">Most relevant</option>
+              <option value="title-ascending">Alphabetically, A-Z</option>
+              <option value="title-descending">Alphabetically, Z-A</option>
+              <option value="price-ascending">Price, low to high</option>
+              <option value="price-descending">Price, high to low</option>
+            </select>
+          </label>
+        </div>
+        {visibleProducts.length ? (
+          <div className="sq-product-grid">{visibleProducts.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+        ) : (
+          <div className="sq-collection-empty"><h2>No products found</h2><p>Try changing or clearing the filters.</p><button type="button" onClick={clearFilters}>Clear filters</button></div>
+        )}
+        {pageCount > 1 && (
+          <nav className="sq-pagination" aria-label="Pagination">
+            <button type="button" onClick={() => changePage(currentPage - 1)} disabled={currentPage === 1} aria-label="Previous page"><ChevronLeft size={18} /></button>
+            {Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) => (
+              <button key={pageNumber} type="button" className={pageNumber === currentPage ? 'is-current' : ''} onClick={() => changePage(pageNumber)} aria-label={`Go to page ${pageNumber}`} aria-current={pageNumber === currentPage ? 'page' : undefined}>{pageNumber}</button>
+            ))}
+            <button type="button" onClick={() => changePage(currentPage + 1)} disabled={currentPage === pageCount} aria-label="Next page"><ChevronRight size={18} /></button>
+          </nav>
+        )}
+      </section>
+    </>
+  );
+}
+
+
+========== src/components/admin/homepage.tsx ==========
+'use client';
+
+import { useEffect, useState } from 'react';
+import productData from '../../../data/products/index.json';
+import { defaultHomepageHeroSettings, type HomepageHeroSettings } from '../../lib/admin/store';
+import type { Product } from '../../lib/types';
+import { useAdmin } from '../admin-provider';
+import { AdminPageHeader, LocalModeNotice } from './ui';
+
+const products = productData as Product[];
+
+export function AdminHomepage() {
+  const { state, isLoaded, updateHomepage, resetHomepage, saveStatus, storageError } = useAdmin();
+  const [form, setForm] = useState<HomepageHeroSettings>(() => structuredClone(defaultHomepageHeroSettings));
+  const [initialized, setInitialized] = useState(false);
+
+  useEffect(() => {
+    if (isLoaded && !initialized) {
+      setForm(structuredClone(state.homepage ?? defaultHomepageHeroSettings));
+      setInitialized(true);
+    }
+  }, [initialized, isLoaded, state.homepage]);
+
+  if (!isLoaded) return <div className="dx-admin-loading"><span /><p>正在读取首页配置…</p></div>;
+
+  const update = <K extends keyof HomepageHeroSettings>(key: K, value: HomepageHeroSettings[K]) => {
+    setForm((current) => ({ ...current, [key]: value }));
+  };
+  const updateButton = (index: number, key: 'label' | 'href', value: string) => {
+    setForm((current) => ({
+      ...current,
+      buttons: current.buttons.map((item, i) => i === index ? { ...item, [key]: value } : item),
+    }));
+  };
+  const updatePopular = (index: number, key: 'handle' | 'label' | 'href', value: string) => {
+    setForm((current) => ({
+      ...current,
+      popularItems: current.popularItems.map((item, i) => i === index ? { ...item, [key]: value } : item),
+    }));
+  };
+  const addPopular = () => setForm((current) => ({
+    ...current,
+    popularItems: [...current.popularItems, { handle: '', label: '', href: '/products/' }].slice(0, 8),
+  }));
+  const removePopular = (index: number) => setForm((current) => ({
+    ...current,
+    popularItems: current.popularItems.filter((_, i) => i !== index),
+  }));
+  const save = () => {
+    updateHomepage({
+      ...form,
+      buttons: form.buttons.slice(0, 3).map((item) => ({ label: item.label.trim(), href: item.href.trim() })),
+      popularItems: form.popularItems.slice(0, 8).map((item) => ({ ...item, label: item.label.trim(), href: item.href.trim() })),
+    });
+  };
+  const reset = () => {
+    if (!window.confirm('恢复首页主视觉的原始内容？保存后前台将使用原始首页内容。')) return;
+    resetHomepage();
+    setForm(structuredClone(defaultHomepageHeroSettings));
+  };
+  const field = (label: string, value: string, onChange: (value: string) => void, maxLength = 500) => (
+    <label className="dx-admin-field"><span>{label}</span><input value={value} onChange={(event) => onChange(event.target.value)} maxLength={maxLength} /></label>
+  );
+  const dirty = JSON.stringify(form) !== JSON.stringify(state.homepage ?? defaultHomepageHeroSettings);
+
+  return (
+    <>
+      <AdminPageHeader
+        eyebrow="首页内容管理"
+        title="首页装修"
+        description="编辑首页首屏主视觉内容、行动按钮、热门商品链接和展示图片。其他首页模块与布局不会被修改。"
+        actions={<button className="dx-admin-button" type="button" disabled={!dirty} onClick={save}>保存首页装修</button>}
+      />
+      <LocalModeNotice />
+      {saveStatus === 'saved' && <div className="dx-admin-save-status is-saved" role="status">首页配置已保存。</div>}
+      {saveStatus === 'saving' && <div className="dx-admin-save-status" role="status">正在保存首页配置…</div>}
+      {saveStatus === 'error' && storageError && <div className="dx-admin__storage-error" role="alert">{storageError}</div>}
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>主标题与介绍</h2><p>对应首页 Hero 左侧的主文案。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {field('眉题 / Eyebrow', form.eyebrow, (v) => update('eyebrow', v), 180)}
+          {field('SEO 隐藏标题', form.hiddenTitle, (v) => update('hiddenTitle', v), 300)}
+          {field('主标题第一行', form.titleLine1, (v) => update('titleLine1', v), 180)}
+          {field('主标题第二行', form.titleLine2, (v) => update('titleLine2', v), 180)}
+          {field('介绍文案', form.lead, (v) => update('lead', v), 500)}
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>行动按钮</h2><p>保留首页现有的三个按钮位置。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {form.buttons.map((button, index) => (
+            <div key={index} className="dx-admin-settings-fields">
+              <h3>按钮 {index + 1}</h3>
+              {field('按钮文字', button.label, (v) => updateButton(index, 'label', v), 120)}
+              {field('跳转地址', button.href, (v) => updateButton(index, 'href', v), 500)}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>硬件保修说明</h2><p>编辑保修标题、说明文字和详情页链接。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {field('保修标题', form.warrantyTitle, (v) => update('warrantyTitle', v), 180)}
+          {field('保修说明', form.warrantyDescription, (v) => update('warrantyDescription', v), 500)}
+          {field('保修详情链接', form.warrantyHref, (v) => update('warrantyHref', v), 500)}
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>Popular 热门商品</h2><p>选择商品后可自动填入商品链接，也可以自行修改展示文字和地址。最多 8 项。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {form.popularItems.map((item, index) => (
+            <div key={index} className="dx-admin-settings-fields">
+              <h3>热门商品 {index + 1}</h3>
+              <label className="dx-admin-field"><span>商品目录</span>
+                <select value={item.handle} onChange={(event) => {
+                  const selected = products.find((product) => product.handle === event.target.value);
+                  setForm((current) => ({
+                    ...current,
+                    popularItems: current.popularItems.map((entry, i) => i === index
+                      ? { ...entry, handle: event.target.value, href: event.target.value ? '/products/' + event.target.value : entry.href, label: selected?.title ?? entry.label }
+                      : entry),
+                  }));
+                }}>
+                  <option value="">自定义链接 / 未选择</option>
+                  {products.map((product) => <option key={product.handle} value={product.handle}>{product.title}</option>)}
+                </select>
+              </label>
+              {field('展示文字', item.label, (v) => updatePopular(index, 'label', v), 240)}
+              {field('跳转地址', item.href, (v) => updatePopular(index, 'href', v), 500)}
+              <button className="dx-admin-button is-secondary" type="button" onClick={() => removePopular(index)}>删除此商品</button>
+            </div>
+          ))}
+          <button className="dx-admin-button is-secondary" type="button" disabled={form.popularItems.length >= 8} onClick={addPopular}>添加热门商品</button>
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>仓库与发货说明</h2><p>两行小字说明，保留原有排版。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {field('第一行', form.microLine1, (v) => update('microLine1', v), 500)}
+          {field('第二行', form.microLine2, (v) => update('microLine2', v), 500)}
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>主视觉图片</h2><p>填写站内图片路径或完整图片 URL。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {field('图片地址', form.imageSrc, (v) => update('imageSrc', v), 1000)}
+          {field('图片替代文字', form.imageAlt, (v) => update('imageAlt', v), 500)}
+          {form.imageSrc && <img src={form.imageSrc} alt={form.imageAlt} style={{ display: 'block', width: '100%', maxWidth: 560, height: 'auto', borderRadius: 12 }} />}
+        </div>
+      </section>
+
+      <div className="dx-admin-settings-actions">
+        <button className="dx-admin-button" type="button" disabled={!dirty} onClick={save}>保存首页装修</button>
+        <button className="dx-admin-button is-secondary" type="button" onClick={reset}>恢复原始首页内容</button>
+        <a className="dx-admin-button is-secondary" href="/" target="_blank" rel="noreferrer">打开前台预览</a>
+      </div>
+    </>
+  );
+}
+
+
+========== src/app/products/[handle]/page.tsx ==========
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { SourcePage } from '../../../components/source-page';
+import { getProduct, listProducts } from '../../../lib/repositories/products';
+
+interface ProductPageProps {
+  params: Promise<{ handle: string }>;
+}
+
+export async function generateStaticParams() {
+  const products = await listProducts();
+  return products.map((product) => ({ handle: product.handle }));
+}
+
+export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
+  const { handle } = await params;
+  const product = await getProduct(handle);
+  if (!product) return {};
+  return {
+    title: product.metaTitle,
+    description: product.metaDescription,
+    openGraph: { images: product.featured_image ? [product.featured_image] : [] },
+  };
+}
+
+export default async function ProductPage({ params }: ProductPageProps) {
+  const { handle } = await params;
+  const product = await getProduct(handle);
+  if (!product) notFound();
+  return <SourcePage document={{ path: `/products/${handle}`, contentHtml: product.contentHtml }} product={product} />;
+}
+
+
+========== src/app/collections/[handle]/page.tsx ==========
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { CollectionExperience } from '../../../components/collection-experience';
+import type { SortOrder } from '../../../components/collection-experience';
+import { getCollection, getCollectionProducts, listCollections } from '../../../lib/repositories/collections';
+
+interface CollectionPageProps {
+  params: Promise<{ handle: string }>;
+  searchParams: Promise<{ page?: string; sort_by?: string }>;
+}
+
+const sortOrders: SortOrder[] = ['featured', 'title-ascending', 'title-descending', 'price-ascending', 'price-descending'];
+
+export async function generateStaticParams() {
+  const collections = await listCollections();
+  return collections.map((collection) => ({ handle: collection.handle }));
+}
+
+export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
+  const { handle } = await params;
+  const collection = await getCollection(handle);
+  if (!collection) return {};
+  return { title: collection.metaTitle, description: collection.description };
+}
+
+export default async function CollectionPage({ params, searchParams }: CollectionPageProps) {
+  const { handle } = await params;
+  const query = await searchParams;
+  const [collection, products] = await Promise.all([getCollection(handle), getCollectionProducts(handle)]);
+  if (!collection) notFound();
+  const initialSort = sortOrders.includes(query.sort_by as SortOrder) ? query.sort_by as SortOrder : 'featured';
+  const initialPage = Math.max(1, Number(query.page) || 1);
+  return <CollectionExperience collection={collection} products={products} initialPage={initialPage} initialSort={initialSort} />;
+}
+
+
+========== src/app/blogs/guides/[handle]/page.tsx ==========
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { SourcePage } from '../../../../components/source-page';
+import { getArticle, listArticles } from '../../../../lib/repositories/articles';
+
+interface ArticlePageProps {
+  params: Promise<{ handle: string }>;
+}
+
+export async function generateStaticParams() {
+  const articles = await listArticles();
+  return articles.map((article) => ({ handle: article.handle }));
+}
+
+export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
+  const { handle } = await params;
+  const article = await getArticle(handle);
+  if (!article) return {};
+  return {
+    title: article.metaTitle,
+    description: article.description,
+    openGraph: { images: article.coverImage ? [article.coverImage] : [] },
+  };
+}
+
+export default async function ArticlePage({ params }: ArticlePageProps) {
+  const { handle } = await params;
+  const article = await getArticle(handle);
+  if (!article) notFound();
+  return <SourcePage document={article} className="sq-article-page" />;
+}
+
+
+========== src/app/blogs/guides/page.tsx ==========
+import type { Metadata } from 'next';
+import { SourcePage } from '../../../components/source-page';
+import { getBlogDocument } from '../../../lib/repositories/articles';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const document = await getBlogDocument();
+  return { title: document.metaTitle || document.title, description: document.description };
+}
+
+export default async function BlogPage() {
+  const document = await getBlogDocument();
+  return <SourcePage document={document} />;
+}
+
+
+========== src/app/page.tsx ==========
+import type { Metadata } from 'next';
+import { SourcePage } from '../components/source-page';
+import { getHomeDocument } from '../lib/repositories/pages';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const document = await getHomeDocument();
+  return { title: document.title, description: document.description };
+}
+
+export default async function HomePage() {
+  const document = await getHomeDocument();
+  return <SourcePage document={document} />;
+}

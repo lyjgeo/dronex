@@ -8,6 +8,21 @@ const corsHeaders = {
 
 type JsonObject = Record<string, unknown>;
 
+type ImageProcessResult = {
+  image: number;
+  attempt_no: number;
+  source_url: string;
+  path: string | null;
+  bytes: number | null;
+  content_type: string | null;
+  http_status: number | null;
+  status: "uploaded" | "failed";
+  stage: string;
+  error?: JsonObject;
+  audit_log_error?: JsonObject;
+  audit_persisted: boolean;
+};
+
 function errorInfo(error: unknown): JsonObject {
   if (error instanceof Error) {
     const value = error as Error & { code?: string; status?: number; details?: unknown; hint?: unknown };
@@ -890,7 +905,12 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "probe_sources") {
-    const productIds = Array.isArray(body.product_ids) ? [...new Set(body.product_ids)] : [];
+    if (!authData) return json({ error: "Administrator authentication required" }, 401);
+    const rawProbeIds: unknown[] = Array.isArray(body.product_ids) ? body.product_ids : [];
+    if (!rawProbeIds.length || rawProbeIds.length > 20 || rawProbeIds.some((id) => typeof id !== "string")) {
+      return json({ error: "Provide between 1 and 20 DJI product IDs for source probing." }, 400);
+    }
+    const productIds: string[] = [...new Set(rawProbeIds as string[])];
     if (!productIds.length || productIds.length > 20 || productIds.some((id) => typeof id !== "string")) {
       return json({ error: "Provide between 1 and 20 DJI product IDs for source probing." }, 400);
     }
@@ -1002,10 +1022,11 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "set_publication_bulk") {
-    const productIds = Array.isArray(body.product_ids) ? [...new Set(body.product_ids)] : [];
-    if (!productIds.length || productIds.length > 500 || productIds.some((id) => typeof id !== "string")) {
+    const rawProductIds: unknown[] = Array.isArray(body.product_ids) ? body.product_ids : [];
+    if (!rawProductIds.length || rawProductIds.length > 500 || rawProductIds.some((id) => typeof id !== "string")) {
       return json({ error: "Provide between 1 and 500 DJI product IDs." }, 400);
     }
+    const productIds: string[] = [...new Set(rawProductIds as string[])];
     if (typeof body.is_published !== "boolean") return json({ error: "Boolean is_published is required." }, 400);
 
     const { data: eligible, error: eligibleError } = await supabase
@@ -1129,14 +1150,14 @@ Deno.serve(async (req: Request) => {
     sourceUrl: string,
     attemptNo: number,
     sourcePageUrl?: string,
-  ) {
+  ) : Promise<ImageProcessResult> {
     const startedAt = new Date().toISOString();
     let stage = "download";
     let httpStatus: number | null = null;
     let contentType: string | null = null;
     let byteSize: number | null = null;
     let storagePath: string | null = null;
-    let result: Record<string, unknown>;
+    let result: Omit<ImageProcessResult, "audit_log_error" | "audit_persisted">;
 
     try {
       if (!sourceUrl.startsWith("https://")) throw new Error("Image URL must use HTTPS.");
@@ -1279,7 +1300,7 @@ Deno.serve(async (req: Request) => {
     }
     const failedLogs = [...latestByIndex.values()].filter((log) => log.status === "failed");
     const product = { id: item.product_id, name: item.product_name || item.product_slug, slug: item.product_slug };
-    const retryResults = [];
+    const retryResults: ImageProcessResult[] = [];
     const alreadyUploaded = [...latestByIndex.values()].filter((log) => log.status === "uploaded").length;
     await supabase.from("dji_import_items").update({
       status: "running", stage: "image_processing",
@@ -1348,7 +1369,7 @@ Deno.serve(async (req: Request) => {
 
     const itemById = new Map(items.map((item) => [item.id, item]));
     const retryTargets = [...latest.values()].filter((log) => log.status === "failed");
-    const retryResults = [];
+    const retryResults: ImageProcessResult[] = [];
 
     for (const log of retryTargets) {
       const item = itemById.get(String(log.import_item_id));
@@ -1618,7 +1639,7 @@ Deno.serve(async (req: Request) => {
         if (!latestLogByImage.has(imageIndex)) latestLogByImage.set(imageIndex, log);
       }
 
-      const imageResults = [];
+      const imageResults: Array<ImageProcessResult | { image: number; status: "uploaded"; skipped: true }> = [];
       for (const [index, sourceImage] of sourceImages.entries()) {
         const imageIndex = index + 1;
         const previous = latestLogByImage.get(imageIndex);

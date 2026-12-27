@@ -1,0 +1,105 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { useAdmin } from './admin-provider';
+
+export function HomepageHeroRuntime() {
+  const { state, isLoaded } = useAdmin();
+  const originalHero = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    const hero = document.querySelector<HTMLElement>('.sq-source-fragment .sq-hero');
+    if (!hero) return;
+    if (!originalHero.current) originalHero.current = hero.cloneNode(true) as HTMLElement;
+    if (!state.homepage) {
+      if (hero.dataset.homepageCustomized === 'true' && originalHero.current) {
+        hero.replaceWith(originalHero.current.cloneNode(true));
+      }
+      return;
+    }
+    const config = state.homepage;
+    hero.dataset.homepageCustomized = 'true';
+    const columns = hero.children;
+    const copy = columns.item(0);
+    const media = columns.item(1);
+    if (!(copy instanceof HTMLElement) || !(media instanceof HTMLElement)) return;
+
+    const eyebrow = copy.querySelector<HTMLElement>('.sq-eyebrow');
+    if (eyebrow) eyebrow.textContent = config.eyebrow;
+
+    const heading = copy.querySelector<HTMLElement>('h1');
+    if (heading) {
+      const hidden = document.createElement('span');
+      hidden.className = 'visually-hidden';
+      hidden.textContent = config.hiddenTitle;
+      heading.replaceChildren(
+        hidden,
+        document.createTextNode(config.titleLine1),
+        document.createElement('br'),
+        document.createTextNode(config.titleLine2),
+      );
+    }
+
+    const lead = copy.querySelector<HTMLElement>('.sq-lead');
+    if (lead) lead.textContent = config.lead;
+
+    const actions = copy.querySelector<HTMLElement>('.sq-actions');
+    if (actions) {
+      const oldButtons = Array.from(actions.querySelectorAll('a'));
+      config.buttons.slice(0, 3).forEach((item, index) => {
+        const anchor = oldButtons[index];
+        if (!anchor) return;
+        anchor.href = item.href;
+        const label = Array.from(anchor.childNodes).find((node) => node.nodeType === Node.TEXT_NODE);
+        if (label) label.textContent = item.label + ' ';
+        else anchor.insertBefore(document.createTextNode(item.label + ' '), anchor.firstChild);
+      });
+    }
+
+    const warranty = copy.querySelector<HTMLElement>('.sq-shield-hero');
+    if (warranty) {
+      warranty.href = config.warrantyHref;
+      const span = warranty.querySelector('span');
+      if (span) {
+        const strong = span.querySelector('strong') ?? document.createElement('strong');
+        strong.textContent = config.warrantyTitle;
+        span.replaceChildren(strong, document.createTextNode(config.warrantyDescription));
+      }
+    }
+
+    const popular = copy.querySelector<HTMLElement>('.sq-hero-popular');
+    if (popular) {
+      const strong = document.createElement('strong');
+      strong.textContent = 'Popular: ';
+      const nodes: Node[] = [strong];
+      config.popularItems.forEach((item, index) => {
+        if (index) nodes.push(document.createTextNode(' | '));
+        const anchor = document.createElement('a');
+        anchor.href = item.href;
+        anchor.textContent = item.label;
+        nodes.push(anchor);
+      });
+      popular.replaceChildren(...nodes);
+    }
+
+    const micro = copy.querySelector<HTMLElement>('.sq-micro');
+    if (micro) {
+      micro.replaceChildren(
+        document.createTextNode(config.microLine1),
+        document.createElement('br'),
+        document.createTextNode(config.microLine2),
+      );
+    }
+
+    const image = media.querySelector<HTMLImageElement>('img');
+    if (image) {
+      image.src = config.imageSrc;
+      image.alt = config.imageAlt;
+      image.removeAttribute('srcset');
+      image.removeAttribute('sizes');
+    }
+  }, [isLoaded, state.homepage]);
+
+  return null;
+}

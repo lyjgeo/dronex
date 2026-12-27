@@ -1,0 +1,697 @@
+'use client';
+
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import productData from '../../../data/products/index.json';
+import collectionData from '../../../data/collections/index.json';
+import articleData from '../../../data/articles/index.json';
+import pageData from '../../../data/pages/index.json';
+import policyData from '../../../data/policies/index.json';
+import homeData from '../../../data/source/home.json';
+import type { HomepageSectionOverride, PageContentOverride } from '../../lib/admin/store';
+import { useAdmin } from '../admin-provider';
+import { AdminPageHeader, LocalModeNotice } from './ui';
+
+type ProductRecord = {
+  handle: string;
+  title: string;
+  path?: string;
+  contentHtml?: string;
+  metaTitle?: string;
+  metaDescription?: string;
+  collectionHandles?: string[];
+};
+
+type CollectionRecord = {
+  handle: string;
+  path: string;
+  title: string;
+  metaTitle?: string;
+  description?: string;
+  contentHtml?: string;
+  introHtml?: string;
+  productHandles?: string[];
+};
+
+type ContentRecord = {
+  handle?: string;
+  path: string;
+  title?: string;
+  metaTitle?: string;
+  description?: string;
+  contentHtml: string;
+};
+
+type HomeRecord = {
+  path: string;
+  title?: string;
+  description?: string;
+  contentHtml: string;
+};
+
+type EditorKind = 'page' | 'product' | 'collection' | 'article' | 'policy' | 'home-module' | 'hero' | 'utility';
+
+type DirectoryNode = {
+  id: string;
+  label: string;
+  path?: string;
+  kind?: EditorKind;
+  source?: ContentRecord;
+  moduleId?: string;
+  children?: DirectoryNode[];
+  reference?: boolean;
+};
+
+const products = productData as ProductRecord[];
+const collections = collectionData as CollectionRecord[];
+const articles = articleData as ContentRecord[];
+const pages = pageData as ContentRecord[];
+const policies = policyData as ContentRecord[];
+const home = homeData as HomeRecord;
+
+const homepageModules = [
+  ['sq-kit-picks', '商品套装精选'],
+  ['sq-hero', 'Hero 主视觉'],
+  ['sq-compare', '无人机对比指南'],
+  ['shop-by-model', '按型号选购'],
+  ['featured-payloads', '精选载荷'],
+  ['find-accessories', '配件推荐'],
+  ['solutions', '行业解决方案'],
+  ['guides', 'Guides & Insights'],
+  ['meet-jack-li', 'Meet Victor Li'],
+  ['sq-trust', '购买信任说明'],
+  ['drone-finder', 'Drone Finder'],
+] as const;
+
+const collectionGroups: Array<{ id: string; label: string; handles: string[] }> = [
+  {
+    id: 'drones',
+    label: 'Drones',
+    handles: [
+      'dji-matrice-5t',
+      'dji-matrice-400-series',
+      'dji-matrice-4-series',
+      'dji-matrice-4e',
+      'dji-matrice-4t',
+      'dji-matrice-4td',
+      'autel-drones',
+      'drones',
+    ],
+  },
+  { id: 'batteries', label: 'Batteries & Charging', handles: ['batteries'] },
+  { id: 'docks', label: 'Docks', handles: ['dji-matrice-5td-dock-4-al2d-as2d'] },
+  {
+    id: 'payloads',
+    label: 'Payloads',
+    handles: ['lidar-mapping-payloads', 'thermal-public-safety-payloads', 'payloads'],
+  },
+  { id: 'accessories', label: 'Accessories', handles: ['accessories'] },
+  {
+    id: 'rtk-mapping',
+    label: 'RTK & Mapping',
+    handles: ['surveying-mapping-drones'],
+  },
+  {
+    id: 'solutions',
+    label: 'Solutions',
+    handles: ['inspection-drones', 'public-safety-drones', 'search-rescue-drones'],
+  },
+];
+
+const collectionParentByHandle = new Map<string, string>();
+for (const group of collectionGroups) {
+  for (const handle of group.handles) collectionParentByHandle.set(handle, group.id);
+}
+
+function extractHomepageSection(sectionId: string): string {
+  if (typeof window === 'undefined') return '';
+  const parsed = new DOMParser().parseFromString(home.contentHtml, 'text/html');
+  return parsed.getElementById(sectionId)?.outerHTML ?? '';
+}
+
+function makePageForm(source: ContentRecord, override?: PageContentOverride): PageContentOverride {
+  return {
+    title: override?.title ?? source.title ?? '',
+    metaTitle: override?.metaTitle ?? source.metaTitle ?? '',
+    description: override?.description ?? source.description ?? '',
+    contentHtml: override?.contentHtml ?? source.contentHtml,
+  };
+}
+
+function makeCollectionForm(source: CollectionRecord, override?: PageContentOverride): PageContentOverride {
+  return {
+    title: override?.title ?? source.title ?? '',
+    metaTitle: override?.metaTitle ?? source.metaTitle ?? '',
+    description: override?.description ?? source.description ?? '',
+    contentHtml: override?.contentHtml ?? source.introHtml ?? source.contentHtml ?? '',
+  };
+}
+
+function makeProductForm(source: ProductRecord, override?: PageContentOverride): PageContentOverride {
+  return {
+    title: override?.title ?? source.title ?? '',
+    metaTitle: override?.metaTitle ?? source.metaTitle ?? '',
+    description: override?.description ?? source.metaDescription ?? '',
+    contentHtml: override?.contentHtml ?? source.contentHtml ?? '',
+  };
+}
+
+function buildDirectory(): DirectoryNode[] {
+  const productByHandle = new Map(products.map((product) => [product.handle, product]));
+  const collectionNodes = new Map<string, DirectoryNode>();
+  const assignedProducts = new Set<string>();
+
+  for (const collection of collections) {
+    collectionNodes.set(collection.handle, {
+      id: `collection:${collection.handle}`,
+      label: collection.title,
+      path: collection.path,
+      kind: 'collection',
+      source: {
+        path: collection.path,
+        title: collection.title,
+        metaTitle: collection.metaTitle,
+        description: collection.description,
+        contentHtml: collection.introHtml ?? collection.contentHtml ?? '',
+      },
+      children: [],
+    });
+  }
+
+  for (const group of collectionGroups) {
+    const groupNode: DirectoryNode = {
+      id: `group:${group.id}`,
+      label: group.label,
+      children: [],
+    };
+    for (const handle of group.handles) {
+      const collectionNode = collectionNodes.get(handle);
+      if (!collectionNode) continue;
+      const collection = collections.find((item) => item.handle === handle);
+      const handles = collection?.productHandles ?? [];
+      for (const productHandle of handles) {
+        if (assignedProducts.has(productHandle)) continue;
+        const product = productByHandle.get(productHandle);
+        if (!product) continue;
+        assignedProducts.add(productHandle);
+        collectionNode.children?.push({
+          id: `product:${product.handle}`,
+          label: product.title,
+          path: `/products/${product.handle}`,
+          kind: 'product',
+          source: {
+            path: `/products/${product.handle}`,
+            title: product.title,
+            metaTitle: product.metaTitle,
+            description: product.metaDescription,
+            contentHtml: product.contentHtml ?? '',
+          },
+        });
+      }
+      groupNode.children?.push(collectionNode);
+    }
+    if (groupNode.children?.length) {
+      const allProductsNode = group.id === 'drones'
+        ? null
+        : undefined;
+      void allProductsNode;
+      productGroups.push(groupNode);
+    }
+  }
+
+  for (const product of products) {
+    if (assignedProducts.has(product.handle)) continue;
+    unassignedProducts.push({
+      id: `product:${product.handle}`,
+      label: product.title,
+      path: `/products/${product.handle}`,
+      kind: 'product',
+      source: {
+        path: `/products/${product.handle}`,
+        title: product.title,
+        metaTitle: product.metaTitle,
+        description: product.metaDescription,
+        contentHtml: product.contentHtml ?? '',
+      },
+    });
+  }
+
+  const collectionGroupNodes = productGroups;
+  const allProducts: DirectoryNode = collectionNodes.get('all') ?? {
+    id: 'collection:all',
+    label: '全部商品',
+    path: '/collections/all',
+    kind: 'collection',
+    source: {
+      path: '/collections/all',
+      title: '全部商品',
+      contentHtml: '',
+    },
+  };
+
+  const supportPages = pages
+    .filter((page) => page.path !== '/pages/sq-shield')
+    .map((page) => ({
+      id: `page:${page.path}`,
+      label: page.title || page.path,
+      path: page.path,
+      kind: 'page' as const,
+      source: page,
+    }));
+
+  const shield = pages.find((page) => page.path === '/pages/sq-shield');
+  const supportChildren: DirectoryNode[] = [
+    {
+      id: 'support:pages',
+      label: '普通内容页面',
+      children: supportPages,
+    },
+    {
+      id: 'support:guides',
+      label: 'Guides & Insights',
+      path: '/blogs/guides',
+      kind: 'utility',
+      children: articles.map((article) => ({
+        id: `article:${article.path}`,
+        label: article.title || article.path,
+        path: article.path,
+        kind: 'article',
+        source: article,
+      })),
+    },
+    {
+      id: 'support:policies',
+      label: 'Policies',
+      children: policies.map((policy) => ({
+        id: `policy:${policy.path}`,
+        label: policy.title || policy.path,
+        path: policy.path,
+        kind: 'policy',
+        source: policy,
+      })),
+    },
+  ];
+
+  if (shield) {
+    supportChildren.push({
+      id: 'support:shield-shortcut',
+      label: 'DX Shield（快捷入口）',
+      path: shield.path,
+      kind: 'page',
+      source: shield,
+      reference: true,
+    });
+  }
+
+  const solutionCollections = collections
+    .filter((collection) => !collectionParentByHandle.has(collection.handle))
+    .map((collection) => collectionNodes.get(collection.handle))
+    .filter((node): node is DirectoryNode => Boolean(node));
+
+  return [
+    {
+      id: 'home',
+      label: '首页',
+      path: '/',
+      children: [
+        {
+          id: 'home:modules',
+          label: '首页模块',
+          children: homepageModules.map(([moduleId, label]) => ({
+            id: `home-module:${moduleId}`,
+            label,
+            path: '/',
+            kind: moduleId === 'sq-hero' ? 'hero' : 'home-module',
+            moduleId,
+          })),
+        },
+      ],
+    },
+    {
+      id: 'products',
+      label: '商品',
+      children: [
+        allProducts,
+        ...collectionGroupNodes,
+        ...(solutionCollections.length
+          ? [{ id: 'products:other-collections', label: '其他分类', children: solutionCollections }]
+          : []),
+        ...(unassignedProducts.length
+          ? [{ id: 'products:other-products', label: '其他商品', children: unassignedProducts }]
+          : []),
+      ],
+    },
+    {
+      id: 'support',
+      label: 'Support',
+      children: supportChildren,
+    },
+    ...(shield
+      ? [{
+          id: 'dx-shield',
+          label: 'DX Shield',
+          children: [{
+            id: `page:${shield.path}`,
+            label: shield.title || 'DX Shield Lifecycle Protection',
+            path: shield.path,
+            kind: 'page' as const,
+            source: shield,
+          }],
+        }]
+      : []),
+    {
+      id: 'other',
+      label: '其他功能页面',
+      children: [
+        { id: 'utility:cart', label: 'Cart', path: '/cart', kind: 'utility' },
+        { id: 'utility:search', label: 'Search', path: '/search', kind: 'utility' },
+      ],
+    },
+  ];
+}
+
+const productGroups: DirectoryNode[] = [];
+const unassignedProducts: DirectoryNode[] = [];
+
+function TreeNode({
+  node,
+  depth,
+  expanded,
+  onToggle,
+  selectedId,
+  onSelect,
+}: {
+  node: DirectoryNode;
+  depth: number;
+  expanded: Set<string>;
+  onToggle: (id: string) => void;
+  selectedId: string;
+  onSelect: (node: DirectoryNode) => void;
+}) {
+  const hasChildren = Boolean(node.children?.length);
+  const isExpanded = expanded.has(node.id);
+  const isSelectable = Boolean(node.kind && node.path);
+  return (
+    <div>
+      <div
+        className={`dx-page-tree-row${selectedId === node.id ? ' is-active' : ''}`}
+        style={{ paddingLeft: 10 + depth * 17 }}
+      >
+        {hasChildren ? (
+          <button
+            type="button"
+            className="dx-page-tree-toggle"
+            aria-label={isExpanded ? '折叠' : '展开'}
+            onClick={() => onToggle(node.id)}
+          >
+            {isExpanded ? '−' : '+'}
+          </button>
+        ) : (
+          <span className="dx-page-tree-spacer" />
+        )}
+        {isSelectable ? (
+          <button type="button" className="dx-page-tree-label" onClick={() => onSelect(node)}>
+            {node.label}
+            {node.reference && <small>快捷入口</small>}
+          </button>
+        ) : (
+          <span className="dx-page-tree-group-label">{node.label}</span>
+        )}
+      </div>
+      {hasChildren && isExpanded && node.children?.map((child) => (
+        <TreeNode
+          key={child.id}
+          node={child}
+          depth={depth + 1}
+          expanded={expanded}
+          onToggle={onToggle}
+          selectedId={selectedId}
+          onSelect={onSelect}
+        />
+      ))}
+    </div>
+  );
+}
+
+function EditorField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="dx-admin-field">
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function AdminPageEditor() {
+  const {
+    state,
+    isLoaded,
+    updatePage,
+    resetPage,
+    updateHomepageSection,
+    resetHomepageSection,
+    saveStatus,
+    storageError,
+  } = useAdmin();
+
+  const directory = useMemo(() => buildDirectory(), []);
+  const [selected, setSelected] = useState<DirectoryNode | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set([
+    'home',
+    'home:modules',
+    'products',
+    'support',
+    'other',
+  ]));
+  const [form, setForm] = useState<PageContentOverride>({
+    title: '',
+    metaTitle: '',
+    description: '',
+    contentHtml: '',
+  });
+  const [moduleHtml, setModuleHtml] = useState('');
+
+  const selectedPath = selected?.path ?? '';
+  const savedOverride = selectedPath ? state.pageOverrides[selectedPath] : undefined;
+  const savedModuleOverride = selected?.moduleId
+    ? state.homepageSectionOverrides[selected.moduleId]
+    : undefined;
+
+  useEffect(() => {
+    if (!isLoaded || !selected) return;
+    if (selected.kind === 'home-module' && selected.moduleId) {
+      setModuleHtml(savedModuleOverride?.contentHtml ?? extractHomepageSection(selected.moduleId));
+      return;
+    }
+    if (selected.kind === 'hero') {
+      setModuleHtml('');
+      return;
+    }
+    const source = selected.source;
+    if (!source) {
+      setForm({ title: selected.label, metaTitle: '', description: '', contentHtml: '' });
+      return;
+    }
+    const next = selected.kind === 'collection'
+      ? makeCollectionForm(source as CollectionRecord, savedOverride)
+      : selected.kind === 'product'
+        ? makeProductForm(source as ProductRecord, savedOverride)
+        : makePageForm(source, savedOverride);
+    setForm(next);
+  }, [isLoaded, selected, savedOverride, savedModuleOverride]);
+
+  const toggleNode = (id: string) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectNode = (node: DirectoryNode) => {
+    setSelected(node);
+    if (node.children?.length) {
+      setExpanded((current) => new Set(current).add(node.id));
+    }
+  };
+
+  if (!isLoaded) {
+    return <div className="dx-admin-loading"><span /><p>正在读取页面配置…</p></div>;
+  }
+
+  const original = selected?.source
+    ? selected.kind === 'collection'
+      ? makeCollectionForm(selected.source as CollectionRecord)
+      : selected.kind === 'product'
+        ? makeProductForm(selected.source as ProductRecord)
+        : makePageForm(selected.source)
+    : null;
+
+  const dirty = selected?.kind === 'home-module'
+    ? moduleHtml !== (savedModuleOverride?.contentHtml ?? (selected.moduleId ? extractHomepageSection(selected.moduleId) : ''))
+    : Boolean(selectedPath && JSON.stringify(form) !== JSON.stringify(
+        selected?.kind === 'collection'
+          ? makeCollectionForm(selected.source as CollectionRecord, savedOverride)
+          : selected?.kind === 'product'
+            ? makeProductForm(selected.source as ProductRecord, savedOverride)
+            : selected?.source
+              ? makePageForm(selected.source, savedOverride)
+              : form,
+      ));
+
+  const save = () => {
+    if (!selected) return;
+    if (selected.kind === 'home-module' && selected.moduleId) {
+      updateHomepageSection(selected.moduleId, { contentHtml: moduleHtml });
+      return;
+    }
+    if (selectedPath && selected.kind !== 'hero' && selected.kind !== 'utility') {
+      updatePage(selectedPath, form);
+    }
+  };
+
+  const reset = () => {
+    if (!selected || !window.confirm('恢复当前选中内容的原始版本？此操作不会影响其他页面。')) return;
+    if (selected.kind === 'home-module' && selected.moduleId) {
+      resetHomepageSection(selected.moduleId);
+      setModuleHtml(extractHomepageSection(selected.moduleId));
+      return;
+    }
+    if (selectedPath) {
+      resetPage(selectedPath);
+      if (original) setForm(original);
+    }
+  };
+
+  const canEdit = selected
+    && selected.kind !== 'hero'
+    && selected.kind !== 'utility'
+    && (selected.kind === 'home-module' || Boolean(selected.source));
+
+  return (
+    <>
+      <AdminPageHeader
+        eyebrow="网站内容管理"
+        title="页面装修"
+        description="从网站现有页面目录中选择内容进行编辑。每个页面和首页模块独立保存，不会覆盖其他页面。"
+        actions={
+          <button className="dx-admin-button" type="button" disabled={!dirty || !canEdit} onClick={save}>
+            保存当前内容
+          </button>
+        }
+      />
+      <LocalModeNotice />
+      {saveStatus === 'saved' && <div className="dx-admin-save-status is-saved" role="status">内容已保存。</div>}
+      {saveStatus === 'saving' && <div className="dx-admin-save-status" role="status">正在保存内容…</div>}
+      {saveStatus === 'error' && storageError && <div className="dx-admin__storage-error" role="alert">{storageError}</div>}
+
+      <div className="dx-page-editor-layout">
+        <aside className="dx-admin-card dx-page-tree">
+          <div className="dx-page-tree-heading">
+            <strong>网站页面目录</strong>
+            <span>{products.length + collections.length + articles.length + pages.length + policies.length + 4} 项内容</span>
+          </div>
+          {directory.map((node) => (
+            <TreeNode
+              key={node.id}
+              node={node}
+              depth={0}
+              expanded={expanded}
+              onToggle={toggleNode}
+              selectedId={selected?.id ?? ''}
+              onSelect={selectNode}
+            />
+          ))}
+        </aside>
+
+        <section className="dx-admin-card dx-admin-form-card dx-page-editor-panel" style={{ padding: 20 }}>
+          {!selected ? (
+            <div className="dx-page-editor-empty">
+              <strong>选择要编辑的内容</strong>
+              <p>展开左侧目录，选择页面、商品、分类、文章或首页模块。</p>
+            </div>
+          ) : selected.kind === 'hero' ? (
+            <div className="dx-page-editor-empty">
+              <strong>Hero 主视觉</strong>
+              <p>Hero 使用现有专用配置编辑器，避免与首页 HTML 模块内容相互覆盖。</p>
+              <a className="dx-admin-button" href="/admin">返回后台首页</a>
+            </div>
+          ) : selected.kind === 'utility' ? (
+            <div className="dx-page-editor-empty">
+              <strong>{selected.label}</strong>
+              <p>这是网站功能页面，保留原有购物车或搜索交互。本编辑器不提供整页 HTML 替换，避免破坏功能。</p>
+              <a className="dx-admin-button is-secondary" href={selected.path} target="_blank" rel="noreferrer">打开前台页面</a>
+            </div>
+          ) : selected.kind === 'home-module' ? (
+            <>
+              <div className="dx-page-editor-panel-heading">
+                <div>
+                  <strong>{selected.label}</strong>
+                  <small>首页独立模块 · #{selected.moduleId}</small>
+                </div>
+                <a className="dx-admin-button is-secondary" href="/" target="_blank" rel="noreferrer">打开首页</a>
+              </div>
+              <EditorField label="模块 HTML">
+                <small>只编辑当前模块的 HTML。模块样式和交互脚本仍由首页原有结构提供；Hero 模块请使用专用编辑器。</small>
+                <textarea
+                  rows={26}
+                  spellCheck={false}
+                  value={moduleHtml}
+                  onChange={(event) => setModuleHtml(event.target.value)}
+                  style={{ minHeight: 480, fontFamily: 'Consolas, monospace', fontSize: 12, lineHeight: 1.55, whiteSpace: 'pre', overflowX: 'auto' }}
+                />
+                <small>{moduleHtml.length.toLocaleString('en-US')} 个字符</small>
+              </EditorField>
+              <div className="dx-admin-settings-actions">
+                <button className="dx-admin-button" type="button" disabled={!dirty} onClick={save}>保存模块</button>
+                <button className="dx-admin-button is-secondary" type="button" disabled={!savedModuleOverride} onClick={reset}>恢复模块原始内容</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="dx-page-editor-panel-heading">
+                <div>
+                  <strong>{selected.label}</strong>
+                  <small>{selectedPath}</small>
+                </div>
+                <a className="dx-admin-button is-secondary" href={selectedPath} target="_blank" rel="noreferrer">打开前台页面</a>
+              </div>
+              <div className="dx-admin-settings-fields">
+                <EditorField label="页面标题">
+                  <input value={form.title} maxLength={300} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
+                </EditorField>
+                <EditorField label="SEO 标题">
+                  <input value={form.metaTitle} maxLength={300} onChange={(event) => setForm((current) => ({ ...current, metaTitle: event.target.value }))} />
+                </EditorField>
+                <EditorField label="SEO 描述">
+                  <textarea rows={3} maxLength={2000} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
+                </EditorField>
+                <EditorField label={selected.kind === 'collection' ? '分类介绍 HTML' : '正文 HTML'}>
+                  <small>保留原有 HTML 结构、样式、链接和表单。修改图片请编辑 img 的 src 地址。不要删除不熟悉的结构代码。</small>
+                  <textarea
+                    rows={24}
+                    spellCheck={false}
+                    value={form.contentHtml}
+                    onChange={(event) => setForm((current) => ({ ...current, contentHtml: event.target.value }))}
+                    style={{ minHeight: 420, fontFamily: 'Consolas, monospace', fontSize: 12, lineHeight: 1.55, whiteSpace: 'pre', overflowX: 'auto' }}
+                  />
+                  <small>{form.contentHtml.length.toLocaleString('en-US')} 个字符</small>
+                </EditorField>
+              </div>
+              <div className="dx-admin-settings-actions">
+                <button className="dx-admin-button" type="button" disabled={!dirty} onClick={save}>保存内容</button>
+                <button className="dx-admin-button is-secondary" type="button" disabled={!savedOverride} onClick={reset}>恢复原始内容</button>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}

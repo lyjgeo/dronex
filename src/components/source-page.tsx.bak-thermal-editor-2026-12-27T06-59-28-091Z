@@ -1,0 +1,112 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import type { Product, SourceDocument } from '../lib/types';
+import { useAdmin } from './admin-provider';
+import { StorefrontProductOverride } from './storefront-product-override';
+import { HomepageHeroRuntime } from './homepage-hero-runtime';
+
+interface SourcePageProps {
+  document: SourceDocument;
+  product?: Product;
+  className?: string;
+}
+
+export function SourcePage({ document, product, className = '' }: SourcePageProps) {
+  const { state, isLoaded } = useAdmin();
+  const originalDocumentTitle = useRef<string | null>(null);
+  const pageOverride = state.pageOverrides[document.path];
+  const contentHtml = pageOverride?.contentHtml ?? document.contentHtml;
+  const [renderedContentHtml, setRenderedContentHtml] = useState(contentHtml);
+
+  useEffect(() => {
+    if (!isLoaded || typeof DOMParser === 'undefined') return;
+
+    const overrides = Object.entries(state.homepageSectionOverrides);
+    if (overrides.length === 0) {
+      setRenderedContentHtml(contentHtml);
+      return;
+    }
+
+    const parsed = new DOMParser().parseFromString(contentHtml, 'text/html');
+    let changed = false;
+
+    for (const [sectionId, override] of overrides) {
+      if (!override?.contentHtml) continue;
+
+      const existing = Array.from(parsed.body.querySelectorAll<HTMLElement>('[id]'))
+        .find((element) => element.id === sectionId);
+
+      if (!existing) continue;
+
+      const replacementDocument = new DOMParser().parseFromString(
+        override.contentHtml,
+        'text/html',
+      );
+      const replacement = replacementDocument.body.firstElementChild;
+
+      if (!(replacement instanceof HTMLElement)) continue;
+      if (replacement.id !== sectionId) continue;
+
+      existing.replaceWith(replacement);
+      changed = true;
+    }
+
+    setRenderedContentHtml(changed ? parsed.body.innerHTML : contentHtml);
+  }, [contentHtml, isLoaded, state.homepageSectionOverrides]);
+
+  const productPayload = product ? {
+    id: product.id,
+    handle: product.handle,
+    title: product.title,
+    featured_image: product.featured_image,
+    variants: product.variants,
+    options: product.options,
+  } : null;
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (originalDocumentTitle.current === null) originalDocumentTitle.current = window.document.title;
+    const heading = window.document.querySelector<HTMLElement>('.sq-source-fragment h1');
+    if (pageOverride) {
+      if (pageOverride.title && heading) heading.textContent = pageOverride.title;
+      if (pageOverride.metaTitle || pageOverride.title) {
+        window.document.title = pageOverride.metaTitle || pageOverride.title;
+      }
+    } else {
+      window.document.title = originalDocumentTitle.current;
+    }
+  }, [contentHtml, document.path, isLoaded, pageOverride?.metaTitle, pageOverride?.title]);
+
+  return (
+    <>
+      <style>{`
+        .sq-source-fragment [data-dx-editor-state="hidden"],
+        .sq-source-fragment [data-dx-editor-state="deleted"] {
+          display: none !important;
+        }
+      `}</style>
+      <div
+        className={`sq-source-fragment ${className}`}
+        data-source-fragment
+        dangerouslySetInnerHTML={{ __html: renderedContentHtml }}
+      />
+      <HomepageHeroRuntime />
+      {product && (
+        <StorefrontProductOverride product={{
+          handle: product.handle,
+          title: product.title,
+          available: product.available,
+          variants: product.variants,
+        }} />
+      )}
+      {productPayload && (
+        <script
+          id="sq-product-data"
+          type="application/json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(productPayload).replace(/</g, '\\u003c') }}
+        />
+      )}
+    </>
+  );
+}

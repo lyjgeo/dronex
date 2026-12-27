@@ -1,0 +1,396 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import productData from '../../../data/products/index.json';
+import homeData from '../../../data/source/home.json';
+import { defaultHomepageHeroSettings, type HomepageHeroSettings } from '../../lib/admin/store';
+import type { Product } from '../../lib/types';
+import { useAdmin } from '../admin-provider';
+import { AdminPageHeader, LocalModeNotice } from './ui';
+
+const products = productData as Product[];
+
+type MeetVictorForm = {
+  eyebrow: string;
+  title: string;
+  intro1: string;
+  intro2BeforeLink: string;
+  linkText: string;
+  linkHref: string;
+  intro2AfterLink: string;
+  buttonText: string;
+  buttonHref: string;
+};
+
+const emptyMeetVictorForm: MeetVictorForm = {
+  eyebrow: '',
+  title: '',
+  intro1: '',
+  intro2BeforeLink: '',
+  linkText: '',
+  linkHref: '',
+  intro2AfterLink: '',
+  buttonText: '',
+  buttonHref: '',
+};
+
+function parseMeetVictorHomepageHtml(html: string): { form: MeetVictorForm; hidden: boolean } | null {
+  if (typeof DOMParser === 'undefined') return null;
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  const section = parsed.querySelector('section#meet-jack-li');
+  if (!section) return null;
+
+  const eyebrow = section.querySelector('.sq-head .sq-eyebrow');
+  const title = section.querySelector('.sq-head h2');
+  const paragraphs = Array.from(section.querySelectorAll(':scope > p'));
+  const button = section.querySelector(':scope > a.sq-btn');
+  const link = paragraphs[1]?.querySelector('a[href]');
+  if (!eyebrow || !title || paragraphs.length < 2 || !button || !link) return null;
+
+  let before = '';
+  let after = '';
+  let foundLink = false;
+  for (const node of Array.from(paragraphs[1].childNodes)) {
+    if (node === link) {
+      foundLink = true;
+      continue;
+    }
+    if (foundLink) after += node.textContent ?? '';
+    else before += node.textContent ?? '';
+  }
+
+  return {
+    form: {
+      eyebrow: eyebrow.textContent ?? '',
+      title: title.textContent ?? '',
+      intro1: paragraphs[0].textContent ?? '',
+      intro2BeforeLink: before,
+      linkText: link.textContent ?? '',
+      linkHref: link.getAttribute('href') ?? '',
+      intro2AfterLink: after,
+      buttonText: button.textContent ?? '',
+      buttonHref: button.getAttribute('href') ?? '',
+    },
+    hidden: section.getAttribute('data-dx-editor-state') === 'hidden',
+  };
+}
+
+function buildMeetVictorHomepageHtml(
+  originalHtml: string,
+  form: MeetVictorForm,
+  hidden: boolean,
+): string | null {
+  if (typeof DOMParser === 'undefined') return null;
+  const parsed = new DOMParser().parseFromString(originalHtml, 'text/html');
+  const section = parsed.querySelector('section#meet-jack-li');
+  if (!section) return null;
+
+  const eyebrow = section.querySelector('.sq-head .sq-eyebrow');
+  const title = section.querySelector('.sq-head h2');
+  const paragraphs = Array.from(section.querySelectorAll(':scope > p'));
+  const button = section.querySelector(':scope > a.sq-btn');
+  const link = paragraphs[1]?.querySelector('a[href]');
+  if (!eyebrow || !title || paragraphs.length < 2 || !button || !link) return null;
+
+  eyebrow.textContent = form.eyebrow;
+  title.textContent = form.title;
+  paragraphs[0].textContent = form.intro1;
+
+  const linkClone = link.cloneNode(false) as HTMLAnchorElement;
+  linkClone.textContent = form.linkText;
+  linkClone.setAttribute('href', form.linkHref);
+  paragraphs[1].replaceChildren(
+    parsed.createTextNode(form.intro2BeforeLink),
+    linkClone,
+    parsed.createTextNode(form.intro2AfterLink),
+  );
+
+  button.textContent = form.buttonText;
+  button.setAttribute('href', form.buttonHref);
+  if (hidden) section.setAttribute('data-dx-editor-state', 'hidden');
+  else section.removeAttribute('data-dx-editor-state');
+  return section.outerHTML;
+}
+
+
+export function AdminHomepage() {
+  const { state, isLoaded, updateHomepage, resetHomepage, updateHomepageSection, resetHomepageSection, saveStatus, storageError } = useAdmin();
+  const [form, setForm] = useState<HomepageHeroSettings>(() => structuredClone(defaultHomepageHeroSettings));
+  const [initialized, setInitialized] = useState(false);
+  const [meetVictorForm, setMeetVictorForm] = useState<MeetVictorForm>({ ...emptyMeetVictorForm });
+  const [meetVictorInitialForm, setMeetVictorInitialForm] = useState<MeetVictorForm>({ ...emptyMeetVictorForm });
+  const [meetVictorSourceHtml, setMeetVictorSourceHtml] = useState('');
+  const [meetVictorHidden, setMeetVictorHidden] = useState(false);
+  const [meetVictorInitialHidden, setMeetVictorInitialHidden] = useState(false);
+  const [meetVictorInitialized, setMeetVictorInitialized] = useState(false);
+  const [meetVictorParseError, setMeetVictorParseError] = useState(false);
+
+  useEffect(() => {
+    if (isLoaded && !initialized) {
+      setForm(structuredClone(state.homepage ?? defaultHomepageHeroSettings));
+      setInitialized(true);
+    }
+  }, [initialized, isLoaded, state.homepage]);
+
+  useEffect(() => {
+    if (!isLoaded || meetVictorInitialized) return;
+    const html = state.homepageSectionOverrides?.['meet-jack-li']?.contentHtml ?? homeData.contentHtml;
+    const parsed = parseMeetVictorHomepageHtml(html);
+    if (!parsed) {
+      setMeetVictorParseError(true);
+      setMeetVictorInitialized(true);
+      return;
+    }
+    setMeetVictorForm(parsed.form);
+    setMeetVictorInitialForm(parsed.form);
+    setMeetVictorSourceHtml(html);
+    setMeetVictorHidden(parsed.hidden);
+    setMeetVictorInitialHidden(parsed.hidden);
+    setMeetVictorInitialized(true);
+  }, [isLoaded, meetVictorInitialized, state.homepageSectionOverrides]);
+
+  if (!isLoaded) return <div className="dx-admin-loading"><span /><p>正在读取首页配置…</p></div>;
+
+  const update = <K extends keyof HomepageHeroSettings>(key: K, value: HomepageHeroSettings[K]) => {
+    setForm((current) => ({ ...current, [key]: value }));
+  };
+  const updateButton = (index: number, key: 'label' | 'href', value: string) => {
+    setForm((current) => ({
+      ...current,
+      buttons: current.buttons.map((item, i) => i === index ? { ...item, [key]: value } : item),
+    }));
+  };
+  const updatePopular = (index: number, key: 'handle' | 'label' | 'href', value: string) => {
+    setForm((current) => ({
+      ...current,
+      popularItems: current.popularItems.map((item, i) => i === index ? { ...item, [key]: value } : item),
+    }));
+  };
+  const addPopular = () => setForm((current) => ({
+    ...current,
+    popularItems: [...current.popularItems, { handle: '', label: '', href: '/products/' }].slice(0, 8),
+  }));
+  const removePopular = (index: number) => setForm((current) => ({
+    ...current,
+    popularItems: current.popularItems.filter((_, i) => i !== index),
+  }));
+  const save = () => {
+    updateHomepage({
+      ...form,
+      buttons: form.buttons.slice(0, 3).map((item) => ({ label: item.label.trim(), href: item.href.trim() })),
+      popularItems: form.popularItems.slice(0, 8).map((item) => ({ ...item, label: item.label.trim(), href: item.href.trim() })),
+    });
+  };
+  const reset = () => {
+    if (!window.confirm('恢复首页主视觉的原始内容？保存后前台将使用原始首页内容。')) return;
+    resetHomepage();
+    setForm(structuredClone(defaultHomepageHeroSettings));
+  };
+  const updateMeetVictor = (key: keyof MeetVictorForm, value: string) => {
+    setMeetVictorForm((current) => ({ ...current, [key]: value }));
+  };
+  const saveMeetVictor = () => {
+    const html = buildMeetVictorHomepageHtml(meetVictorSourceHtml || homeData.contentHtml, meetVictorForm, meetVictorHidden);
+    if (!html) {
+      window.alert('无法识别 Meet Victor Li 首页板块的原始结构，本次没有保存任何修改。');
+      return;
+    }
+    updateHomepageSection('meet-jack-li', { contentHtml: html });
+    setMeetVictorSourceHtml(html);
+    setMeetVictorInitialForm({ ...meetVictorForm });
+    setMeetVictorInitialHidden(meetVictorHidden);
+  };
+  const toggleMeetVictorHiddenImmediately = (nextHidden: boolean) => {
+    const html = buildMeetVictorHomepageHtml(
+      meetVictorSourceHtml || homeData.contentHtml,
+      meetVictorForm,
+      nextHidden,
+    );
+    if (!html) {
+      window.alert('无法识别 Meet Victor Li 首页板块的原始结构，本次没有更改隐藏状态。');
+      return;
+    }
+    updateHomepageSection('meet-jack-li', { contentHtml: html });
+    setMeetVictorSourceHtml(html);
+    setMeetVictorInitialForm({ ...meetVictorForm });
+    setMeetVictorHidden(nextHidden);
+    setMeetVictorInitialHidden(nextHidden);
+  };
+  const resetMeetVictor = () => {
+    if (!window.confirm('恢复 Meet Victor Li 板块的原始内容？这会清除该板块的独立覆盖设置。')) return;
+    resetHomepageSection('meet-jack-li');
+    const parsed = parseMeetVictorHomepageHtml(homeData.contentHtml);
+    if (!parsed) {
+      setMeetVictorParseError(true);
+      return;
+    }
+    setMeetVictorForm(parsed.form);
+    setMeetVictorInitialForm(parsed.form);
+    setMeetVictorSourceHtml(homeData.contentHtml);
+    setMeetVictorHidden(parsed.hidden);
+    setMeetVictorInitialHidden(parsed.hidden);
+    setMeetVictorParseError(false);
+  };
+  const field = (label: string, value: string, onChange: (value: string) => void, maxLength = 500) => (
+    <label className="dx-admin-field"><span>{label}</span><input value={value} onChange={(event) => onChange(event.target.value)} maxLength={maxLength} /></label>
+  );
+  const dirty = JSON.stringify(form) !== JSON.stringify(state.homepage ?? defaultHomepageHeroSettings);
+  const meetVictorDirty = JSON.stringify(meetVictorForm) !== JSON.stringify(meetVictorInitialForm)
+    || meetVictorHidden !== meetVictorInitialHidden;
+
+  return (
+    <>
+      <AdminPageHeader
+        eyebrow="首页内容管理"
+        title="首页装修"
+        description="编辑首页首屏主视觉内容、行动按钮、热门商品链接和展示图片。其他首页模块与布局不会被修改。"
+        actions={<button className="dx-admin-button" type="button" disabled={!dirty} onClick={save}>保存首页装修</button>}
+      />
+      <LocalModeNotice />
+
+      <section className="dx-admin-card dx-admin-form-card" data-meet-victor-homepage-editor="true">
+        <div className="dx-admin-card__header">
+          <div><h2>Meet Victor Li（首页板块）</h2><p>编辑首页 Meet Victor Li 板块的文案、链接，或隐藏/恢复整个板块。</p></div>
+        </div>
+        {meetVictorParseError ? (
+          <div className="dx-admin__storage-error" role="alert">无法读取首页 Meet Victor Li 板块的原始结构，未启用编辑，避免覆盖现有内容。</div>
+        ) : (
+          <>
+            <div className="dx-admin-field" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, cursor: 'default' }}>
+              <span>隐藏整个 Meet Victor Li 板块</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={meetVictorHidden}
+                aria-label="隐藏整个 Meet Victor Li 板块"
+                onClick={() => toggleMeetVictorHiddenImmediately(!meetVictorHidden)}
+                style={{
+                  width: 54,
+                  minWidth: 54,
+                  height: 30,
+                  padding: 3,
+                  border: '1px solid var(--dx-admin-border, #cbd5e1)',
+                  borderRadius: 999,
+                  background: meetVictorHidden ? '#2563eb' : '#94a3b8',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: meetVictorHidden ? 'flex-end' : 'flex-start',
+                  cursor: 'pointer',
+                  transition: 'background 160ms ease',
+                }}
+              >
+                <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#fff', display: 'block', boxShadow: '0 1px 3px rgba(0,0,0,.22)' }} />
+              </button>
+              <span role="status" aria-live="polite" style={{ minWidth: 150, fontSize: 13, color: 'var(--dx-admin-muted, #64748b)' }}>
+                {meetVictorHidden ? '已隐藏 · 自动保存' : '已显示 · 自动保存'}
+              </span>
+            </div>
+            <div className="dx-admin-settings-fields">
+              {field('眉题', meetVictorForm.eyebrow, (v) => updateMeetVictor('eyebrow', v), 180)}
+              {field('标题', meetVictorForm.title, (v) => updateMeetVictor('title', v), 240)}
+              {field('第一段介绍', meetVictorForm.intro1, (v) => updateMeetVictor('intro1', v), 1000)}
+              {field('第二段：链接前文字', meetVictorForm.intro2BeforeLink, (v) => updateMeetVictor('intro2BeforeLink', v), 1000)}
+              {field('第二段：链接文字', meetVictorForm.linkText, (v) => updateMeetVictor('linkText', v), 240)}
+              {field('第二段：链接地址', meetVictorForm.linkHref, (v) => updateMeetVictor('linkHref', v), 1000)}
+              {field('第二段：链接后文字', meetVictorForm.intro2AfterLink, (v) => updateMeetVictor('intro2AfterLink', v), 1000)}
+              {field('按钮文字', meetVictorForm.buttonText, (v) => updateMeetVictor('buttonText', v), 180)}
+              {field('按钮链接地址', meetVictorForm.buttonHref, (v) => updateMeetVictor('buttonHref', v), 1000)}
+            </div>
+            <div className="dx-admin-settings-actions">
+              <button className="dx-admin-button" type="button" disabled={!meetVictorDirty} onClick={saveMeetVictor}>保存 Meet Victor Li 板块</button>
+              <button className="dx-admin-button is-secondary" type="button" onClick={resetMeetVictor}>恢复原始板块内容</button>
+            </div>
+          </>
+        )}
+      </section>
+      {saveStatus === 'saved' && <div className="dx-admin-save-status is-saved" role="status">首页配置已保存。</div>}
+      {saveStatus === 'saving' && <div className="dx-admin-save-status" role="status">正在保存首页配置…</div>}
+      {saveStatus === 'error' && storageError && <div className="dx-admin__storage-error" role="alert">{storageError}</div>}
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>主标题与介绍</h2><p>对应首页 Hero 左侧的主文案。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {field('眉题 / Eyebrow', form.eyebrow, (v) => update('eyebrow', v), 180)}
+          {field('SEO 隐藏标题', form.hiddenTitle, (v) => update('hiddenTitle', v), 300)}
+          {field('主标题第一行', form.titleLine1, (v) => update('titleLine1', v), 180)}
+          {field('主标题第二行', form.titleLine2, (v) => update('titleLine2', v), 180)}
+          {field('介绍文案', form.lead, (v) => update('lead', v), 500)}
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>行动按钮</h2><p>保留首页现有的三个按钮位置。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {form.buttons.map((button, index) => (
+            <div key={index} className="dx-admin-settings-fields">
+              <h3>按钮 {index + 1}</h3>
+              {field('按钮文字', button.label, (v) => updateButton(index, 'label', v), 120)}
+              {field('跳转地址', button.href, (v) => updateButton(index, 'href', v), 500)}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>硬件保修说明</h2><p>编辑保修标题、说明文字和详情页链接。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {field('保修标题', form.warrantyTitle, (v) => update('warrantyTitle', v), 180)}
+          {field('保修说明', form.warrantyDescription, (v) => update('warrantyDescription', v), 500)}
+          {field('保修详情链接', form.warrantyHref, (v) => update('warrantyHref', v), 500)}
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>Popular 热门商品</h2><p>选择商品后可自动填入商品链接，也可以自行修改展示文字和地址。最多 8 项。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {form.popularItems.map((item, index) => (
+            <div key={index} className="dx-admin-settings-fields">
+              <h3>热门商品 {index + 1}</h3>
+              <label className="dx-admin-field"><span>商品目录</span>
+                <select value={item.handle} onChange={(event) => {
+                  const selected = products.find((product) => product.handle === event.target.value);
+                  setForm((current) => ({
+                    ...current,
+                    popularItems: current.popularItems.map((entry, i) => i === index
+                      ? { ...entry, handle: event.target.value, href: event.target.value ? '/products/' + event.target.value : entry.href, label: selected?.title ?? entry.label }
+                      : entry),
+                  }));
+                }}>
+                  <option value="">自定义链接 / 未选择</option>
+                  {products.map((product) => <option key={product.handle} value={product.handle}>{product.title}</option>)}
+                </select>
+              </label>
+              {field('展示文字', item.label, (v) => updatePopular(index, 'label', v), 240)}
+              {field('跳转地址', item.href, (v) => updatePopular(index, 'href', v), 500)}
+              <button className="dx-admin-button is-secondary" type="button" onClick={() => removePopular(index)}>删除此商品</button>
+            </div>
+          ))}
+          <button className="dx-admin-button is-secondary" type="button" disabled={form.popularItems.length >= 8} onClick={addPopular}>添加热门商品</button>
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>仓库与发货说明</h2><p>两行小字说明，保留原有排版。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {field('第一行', form.microLine1, (v) => update('microLine1', v), 500)}
+          {field('第二行', form.microLine2, (v) => update('microLine2', v), 500)}
+        </div>
+      </section>
+
+      <section className="dx-admin-card dx-admin-form-card">
+        <div className="dx-admin-card__header"><div><h2>主视觉图片</h2><p>填写站内图片路径或完整图片 URL。</p></div></div>
+        <div className="dx-admin-settings-fields">
+          {field('图片地址', form.imageSrc, (v) => update('imageSrc', v), 1000)}
+          {field('图片替代文字', form.imageAlt, (v) => update('imageAlt', v), 500)}
+          {form.imageSrc && <img src={form.imageSrc} alt={form.imageAlt} style={{ display: 'block', width: '100%', maxWidth: 560, height: 'auto', borderRadius: 12 }} />}
+        </div>
+      </section>
+
+      <div className="dx-admin-settings-actions">
+        <button className="dx-admin-button" type="button" disabled={!dirty} onClick={save}>保存首页装修</button>
+        <button className="dx-admin-button is-secondary" type="button" onClick={reset}>恢复原始首页内容</button>
+        <a className="dx-admin-button is-secondary" href="/" target="_blank" rel="noreferrer">打开前台预览</a>
+      </div>
+    </>
+  );
+}

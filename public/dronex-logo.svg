@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 100" role="img" aria-labelledby="title desc">
+  <title id="title">DRONEX</title>
+  <desc id="desc">DRONEX blue and cyan X symbol with droneX wordmark</desc>
+  <defs>
+    <linearGradient id="deep" x1="8" y1="8" x2="59" y2="59" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#071C68"/>
+      <stop offset="1" stop-color="#087CF0"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="36" y1="8" x2="91" y2="94" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#54F5F0"/>
+      <stop offset="1" stop-color="#16C7D3"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="8" y1="94" x2="59" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#063785"/>
+      <stop offset="1" stop-color="#00B8F0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(4 2)">
+    <path d="M8 8H34L59 39V46L48 59H34Z" fill="url(#deep)" stroke="#3B9EFF" stroke-width=".65"/>
+    <path d="M65 8H91L60 59H46L36 46V39Z" fill="url(#cyan)" stroke="#70FFF8" stroke-width=".65"/>
+    <path d="M39 62H59V72L34 94H8Z" fill="url(#blue)" stroke="#3BDEFF" stroke-width=".65"/>
+    <path d="M66 62H76L94 94H68L36 72V62Z" fill="url(#cyan)" stroke="#70FFF8" stroke-width=".65"/>
+  </g>
+  <text x="110" y="69" fill="#FFFFFF" font-family="Inter, Arial, sans-serif" font-size="52" font-weight="700" letter-spacing="-2">drone<tspan fill="#F5FFFF">X</tspan></text>
+</svg>

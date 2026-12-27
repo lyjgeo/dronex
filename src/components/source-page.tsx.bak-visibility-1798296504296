@@ -1,0 +1,69 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import type { Product, SourceDocument } from '../lib/types';
+import { useAdmin } from './admin-provider';
+import { StorefrontProductOverride } from './storefront-product-override';
+import { HomepageHeroRuntime } from './homepage-hero-runtime';
+
+interface SourcePageProps {
+  document: SourceDocument;
+  product?: Product;
+  className?: string;
+}
+
+export function SourcePage({ document, product, className = '' }: SourcePageProps) {
+  const { state, isLoaded } = useAdmin();
+  const originalDocumentTitle = useRef<string | null>(null);
+  const pageOverride = state.pageOverrides[document.path];
+  const contentHtml = pageOverride?.contentHtml ?? document.contentHtml;
+
+  const productPayload = product ? {
+    id: product.id,
+    handle: product.handle,
+    title: product.title,
+    featured_image: product.featured_image,
+    variants: product.variants,
+    options: product.options,
+  } : null;
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (originalDocumentTitle.current === null) originalDocumentTitle.current = window.document.title;
+    const heading = window.document.querySelector<HTMLElement>('.sq-source-fragment h1');
+    if (pageOverride) {
+      if (pageOverride.title && heading) heading.textContent = pageOverride.title;
+      if (pageOverride.metaTitle || pageOverride.title) {
+        window.document.title = pageOverride.metaTitle || pageOverride.title;
+      }
+    } else {
+      window.document.title = originalDocumentTitle.current;
+    }
+  }, [contentHtml, document.path, isLoaded, pageOverride?.metaTitle, pageOverride?.title]);
+
+  return (
+    <>
+      <div
+        className={`sq-source-fragment ${className}`}
+        data-source-fragment
+        dangerouslySetInnerHTML={{ __html: contentHtml }}
+      />
+      <HomepageHeroRuntime />
+      {product && (
+        <StorefrontProductOverride product={{
+          handle: product.handle,
+          title: product.title,
+          available: product.available,
+          variants: product.variants,
+        }} />
+      )}
+      {productPayload && (
+        <script
+          id="sq-product-data"
+          type="application/json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(productPayload).replace(/</g, '\\u003c') }}
+        />
+      )}
+    </>
+  );
+}
