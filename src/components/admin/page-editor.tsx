@@ -1369,11 +1369,11 @@ export function AdminPageEditor() {
                 <div className="space-y-4">
                   <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
                     <div className="font-semibold">首页模块逐项可视化编辑</div>
-                    <div className="mt-1">可直接修改每段文字和链接地址；保留原有 HTML 结构、样式及模块布局。板块隐藏或软删除后仍可恢复。</div>
-                    <div className="mt-2 text-xs">已识别 {moduleVisualFields.length} 个文字/链接项目 · HTML {moduleHtml.length.toLocaleString('en-US')} 个字符</div>
+                    <div className="mt-1">可直接修改文字、链接和图片地址及替代文字；保留原有 HTML 结构、样式及模块布局。板块隐藏或软删除后仍可恢复。</div>
+                    <div className="mt-2 text-xs">已识别 {moduleVisualFields.length} 个文字/链接/图片项目 · HTML {moduleHtml.length.toLocaleString('en-US')} 个字符</div>
                   </div>
                   {moduleVisualFields.length === 0 ? (
-                    <div className="rounded-lg border p-4 text-sm text-gray-500">当前模块暂未识别到可编辑文字或链接，可使用下方高级 HTML 编辑。</div>
+                    <div className="rounded-lg border p-4 text-sm text-gray-500">当前模块暂未识别到可编辑内容，可使用下方高级 HTML 编辑。</div>
                   ) : (
                     <div className="space-y-3">
                       {Array.from(new Set(moduleVisualFields.map((field) => field.group))).map((group) => (
@@ -1481,16 +1481,16 @@ export function AdminPageEditor() {
                     <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
                       <div className="font-semibold">页面可视化编辑</div>
                       <div className="mt-1">
-                        直接修改页面文字和链接地址，原有页面结构、样式和布局会保留。
+                        直接修改页面文字、链接和图片，原有页面结构、样式和布局会保留。
                       </div>
                       <div className="mt-2 text-xs">
-                        已识别 {aboutVisualFields.length} 个可编辑项目 · HTML {form.contentHtml.length.toLocaleString()} 个字符
+                        已识别 {aboutVisualFields.length} 个文字/链接/图片项目 · HTML {form.contentHtml.length.toLocaleString()} 个字符
                       </div>
                     </div>
 
                     {aboutVisualFields.length === 0 ? (
                       <div className="rounded-lg border p-4 text-sm text-gray-500">
-                        当前页面暂未识别到可编辑文字或链接。可以使用下方高级 HTML 编辑。
+                        当前页面暂未识别到可编辑内容。可以使用下方高级 HTML 编辑。
                       </div>
                     ) : (
                       <div className="space-y-3">
