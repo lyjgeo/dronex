@@ -5,6 +5,7 @@ import productData from '../../../data/products/index.json';
 import homeData from '../../../data/source/home.json';
 import { defaultHomepageHeroSettings, type HomepageHeroSettings } from '../../lib/admin/store';
 import { saveHomeSectionSource, saveHomeSource } from '../../lib/admin/source-editor-client';
+import { getSupabaseClient } from '../../lib/supabase/client';
 import type { Product } from '../../lib/types';
 import { useAdmin } from '../admin-provider';
 import { AdminPageHeader } from './ui';
@@ -408,8 +409,21 @@ export function AdminHomepage() {
     current.replaceWith(replacement);
     try {
       await saveHomeSectionSource('sq-hero', replacement.outerHTML);
+      let registryWarning = '';
+      const supabase = getSupabaseClient();
+      if (supabase && form.imageSrc.trim()) {
+        const { error: registryError } = await supabase.from('site_images').upsert({
+          image_key: 'homepage-hero-image',
+          page_path: '/',
+          section_id: 'sq-hero',
+          image_url: form.imageSrc.trim(),
+          alt_text: form.imageAlt,
+          image_role: 'hero',
+        }, { onConflict: 'image_key' });
+        if (registryError) registryWarning = '\\n图片登记同步失败：' + registryError.message;
+      }
       if (state.homepage) await clearLegacyHomepage();
-      window.alert('首页 Hero 源码已保存。');
+      window.alert('首页 Hero 源码已保存。' + registryWarning);
       window.location.reload();
     } catch (error) {
       window.alert(error instanceof Error ? error.message : '首页源码保存失败。');
