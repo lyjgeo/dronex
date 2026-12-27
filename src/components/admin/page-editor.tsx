@@ -1120,6 +1120,9 @@ export function AdminPageEditor() {
     if (!selected) return;
     try {
       let saveResult: Awaited<ReturnType<typeof saveHomeSectionSource>>;
+      let imageRegistrySource: string | null = null;
+      let imageRegistryPath = selectedPath;
+      let imageRegistrySection = selected.moduleId ?? '';
       if (selected.kind === 'home-module' && selected.moduleId) {
         let html = moduleHtml;
         if (selected.moduleId === 'meet-jack-li' && !advancedModuleEdited) {
@@ -1130,17 +1133,28 @@ export function AdminPageEditor() {
           }
           html = built;
         }
+        imageRegistrySource = html;
+        imageRegistryPath = '/#' + selected.moduleId;
         saveResult = await saveHomeSectionSource(selected.moduleId, html);
         if (savedModuleOverride) await clearLegacyHomepageSection(selected.moduleId);
       } else if (selectedPath && selected.kind !== 'hero' && selected.kind !== 'utility') {
+        imageRegistrySource = form.contentHtml;
         saveResult = await savePageSource(selected.kind as 'page' | 'product' | 'collection' | 'article' | 'policy', selectedPath, form);
         if (savedOverride) await clearLegacyPageOverride(selectedPath);
       } else {
         return;
       }
-      window.alert(saveResult.mode === 'github'
+      let imageRegistryWarning = '';
+      if (imageRegistrySource !== null && imageRegistryPath) {
+        try {
+          await syncSiteImageRegistry(imageRegistrySource, imageRegistryPath, imageRegistrySection);
+        } catch (registryError) {
+          imageRegistryWarning = '\\n\\n注意：页面源码已保存，但图片登记未能同步到 Supabase：' + (registryError instanceof Error ? registryError.message : '未知错误');
+        }
+      }
+      window.alert((saveResult.mode === 'github'
         ? `源码已提交到 GitHub：${saveResult.repository}/${saveResult.branch}\n提交：${saveResult.commit ?? '成功'}\n页面将重新加载。`
-        : `源码已写入本地文件：${saveResult.file}\n备份：${saveResult.backup ?? '已生成'}\n页面将重新加载。`);
+        : `源码已写入本地文件：${saveResult.file}\n备份：${saveResult.backup ?? '已生成'}\n页面将重新加载。`) + imageRegistryWarning);
       window.location.reload();
     } catch (error) {
       window.alert(error instanceof Error ? error.message : '源码保存失败。没有切换到覆盖配置保存。');
