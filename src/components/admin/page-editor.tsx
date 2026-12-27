@@ -4,9 +4,11 @@ type AboutVisualField = {
   id: string;
   group: string;
   label: string;
-  kind: "text" | "href";
+  kind: "text" | "href" | "image";
   path: number[];
   value: string;
+  altValue?: string;
+  imageKey?: string;
   state?: "hidden" | "deleted" | "";
 };
 
@@ -174,7 +176,7 @@ function setAboutVisualFieldState(
     current = child;
   }
   let target: Element | null = null;
-  if (field.kind === "href" && current.nodeType === Node.ELEMENT_NODE) {
+  if ((field.kind === "href" || field.kind === "image") && current.nodeType === Node.ELEMENT_NODE) {
     target = current as Element;
   } else if (field.kind === "text" && current.nodeType === Node.TEXT_NODE) {
     const parent = current.parentElement;
@@ -273,6 +275,28 @@ function getAboutVisualFields(html: string): AboutVisualField[] {
     });
   });
 
+  template.content.querySelectorAll("img").forEach((image) => {
+    const imagePath = getPath(image);
+    const imageKey = image.getAttribute("data-dx-image-id") || "img-" + imagePath.join("-");
+    const src = image.getAttribute("src") || "";
+    const alt = image.getAttribute("alt") || "";
+    fields.push({
+      id: "image-" + imageKey,
+      imageKey,
+      group: getGroup(image),
+      label: "图片：" + (alt.trim().slice(0, 48) || src.split("/").filter(Boolean).at(-1) || "未命名图片"),
+      kind: "image",
+      path: imagePath,
+      value: src,
+      altValue: alt,
+      state: image.closest("[data-dx-editor-state]")?.getAttribute("data-dx-editor-state") === "hidden"
+        ? "hidden"
+        : image.closest("[data-dx-editor-state]")?.getAttribute("data-dx-editor-state") === "deleted"
+          ? "deleted"
+          : ""
+    });
+  });
+
   return fields;
 }
 
@@ -302,6 +326,16 @@ function buildAboutVisualHtml(
 
     if (field.kind === "href" && current.nodeType === Node.ELEMENT_NODE) {
       (current as Element).setAttribute("href", field.value);
+    } else if (field.kind === "image" && current.nodeType === Node.ELEMENT_NODE) {
+      const image = current as HTMLImageElement;
+      const previousSrc = image.getAttribute("src") || "";
+      image.setAttribute("src", field.value);
+      image.setAttribute("alt", field.altValue || "");
+      if (field.imageKey) image.setAttribute("data-dx-image-id", field.imageKey);
+      if (previousSrc !== field.value) {
+        image.removeAttribute("srcset");
+        image.removeAttribute("sizes");
+      }
     } else if (field.kind === "text" && current.nodeType === Node.TEXT_NODE) {
       current.nodeValue = field.value;
     }
@@ -995,9 +1029,9 @@ export function AdminPageEditor() {
     }
   }, [selected?.id, selected?.kind, selected?.moduleId, moduleHtml]);
 
-  const updateAboutVisualField = (id: string, value: string) => {
+  const updateAboutVisualField = (id: string, value: string, altValue?: string) => {
     const next = aboutVisualFields.map((field) =>
-      field.id === id ? { ...field, value } : field
+      field.id === id ? { ...field, value, ...(altValue !== undefined ? { altValue } : {}) } : field
     );
     setAboutVisualFields(next);
     setForm((current) => ({
@@ -1006,9 +1040,9 @@ export function AdminPageEditor() {
     }));
   };
 
-  const updateModuleVisualField = (id: string, value: string) => {
+  const updateModuleVisualField = (id: string, value: string, altValue?: string) => {
     const next = moduleVisualFields.map((field) =>
-      field.id === id ? { ...field, value } : field
+      field.id === id ? { ...field, value, ...(altValue !== undefined ? { altValue } : {}) } : field
     );
     setModuleVisualFields(next);
     setModuleHtml((current) => buildAboutVisualHtml(current, next));
