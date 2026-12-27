@@ -360,7 +360,7 @@ async function syncSiteImageRegistry(html: string, pagePath: string, sectionId =
   const supabase = getSupabaseClient();
   if (!supabase) throw new Error("Supabase 尚未配置，图片登记未同步。");
   const rows = images.map((image) => ({
-    image_key: siteImageKey(pagePath, image.imageKey || image.id),
+    image_key: siteImageKey(pagePath, (sectionId || image.group) + "|" + (image.imageKey || image.id)),
     page_path: pagePath,
     section_id: sectionId || image.group,
     image_url: image.value,
@@ -1168,7 +1168,7 @@ export function AdminPageEditor() {
           html = built;
         }
         imageRegistrySource = html;
-        imageRegistryPath = '/#' + selected.moduleId;
+        imageRegistryPath = '/';
         saveResult = await saveHomeSectionSource(selected.moduleId, html);
         if (savedModuleOverride) await clearLegacyHomepageSection(selected.moduleId);
       } else if (selectedPath && selected.kind !== 'hero' && selected.kind !== 'utility') {
@@ -1183,7 +1183,7 @@ export function AdminPageEditor() {
         try {
           await syncSiteImageRegistry(imageRegistrySource, imageRegistryPath, imageRegistrySection);
         } catch (registryError) {
-          imageRegistryWarning = '\\n\\n注意：页面源码已保存，但图片登记未能同步到 Supabase：' + (registryError instanceof Error ? registryError.message : '未知错误');
+          imageRegistryWarning = '\n\n注意：页面源码已保存，但图片登记未能同步到 Supabase：' + (registryError instanceof Error ? registryError.message : '未知错误');
         }
       }
       window.alert((saveResult.mode === 'github'
