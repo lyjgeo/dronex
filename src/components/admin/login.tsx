@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { getSupabaseClient } from '../../lib/supabase/client';
+import { hasDronexAdminRole } from '../../lib/admin/permissions';
 import { isSupabaseConfigured } from '../../lib/supabase/config';
 
 export function AdminLogin() {
@@ -32,7 +33,7 @@ export function AdminLogin() {
       .from('user_roles')
       .select('role')
       .eq('user_id', data.user.id);
-    if (roleError || !roles?.some((row) => row.role === 'admin' || row.role === 'super_admin')) {
+    if (roleError || !hasDronexAdminRole(roles)) {
       await supabase.auth.signOut();
       setError('此账号没有 DRONEX 管理员权限。');
       setLoading(false);
