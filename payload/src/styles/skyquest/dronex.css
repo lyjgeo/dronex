@@ -865,3 +865,135 @@ footer-component textarea {
     min-width: 0 !important;
   }
 }
+
+
+/* L2 confirmed vertical product layout: gallery, purchase details, description. */
+.sq-source-fragment #MainContent product-component.product-information__grid {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 28px !important;
+  width: min(100% - 48px, 1180px) !important;
+  max-width: 1180px !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.sq-source-fragment #MainContent product-component.product-information__grid > .product-information__media {
+  order: 1 !important;
+  display: block !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  max-width: 1180px !important;
+  min-width: 0 !important;
+  margin: 0 auto !important;
+}
+
+.sq-source-fragment #MainContent product-component.product-information__grid > .product-details {
+  order: 2 !important;
+  display: block !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.sq-source-fragment #MainContent .product-details > .group-block,
+.sq-source-fragment #MainContent .product-details .group-block-content,
+.sq-source-fragment #MainContent .product-details .layout-panel-flex {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  height: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
+  overflow: visible !important;
+}
+
+.sq-source-fragment #MainContent .product-details .group-block__media-wrapper {
+  display: none !important;
+}
+
+.sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid {
+  display: block !important;
+  width: 100% !important;
+  max-width: 1180px !important;
+  margin: 0 auto !important;
+}
+
+/* The HTML contains the same three photos in both slideshow and grid.
+   Keep only the grid on every viewport to prevent duplicate images. */
+.sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > slideshow-component {
+  display: none !important;
+}
+
+.sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-rows: auto !important;
+  gap: clamp(8px, 1.4vw, 16px) !important;
+  width: 100% !important;
+  max-width: 1180px !important;
+  height: auto !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+.sq-source-fragment #MainContent .product-information__media .media-gallery__grid > .product-media-container,
+.sq-source-fragment #MainContent .product-information__media .media-gallery__grid > .product-media-container:first-child,
+.sq-source-fragment #MainContent .product-information__media .media-gallery__grid > .product-media-container:not(:first-child) {
+  display: block !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 1 / 1 !important;
+  overflow: hidden !important;
+  background: #fff !important;
+  border: 1px solid #e1e8ef !important;
+  border-radius: 8px !important;
+}
+
+.sq-source-fragment #MainContent .product-information__media .media-gallery__grid .product-media {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+.sq-source-fragment #MainContent .product-information__media .media-gallery__grid img.product-media__image {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  padding: 8px !important;
+  background: #fff !important;
+}
+
+@media screen and (max-width: 749px) {
+  .sq-source-fragment #MainContent product-component.product-information__grid {
+    width: calc(100% - 24px) !important;
+    gap: 20px !important;
+  }
+
+  .sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+    gap: 6px !important;
+  }
+}
