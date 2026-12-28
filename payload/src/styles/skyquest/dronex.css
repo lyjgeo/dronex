@@ -751,6 +751,10 @@ footer-component textarea {
     display: contents !important;
   }
 
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block__media-wrapper {
+    display: none !important;
+  }
+
   #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content {
     display: contents !important;
   }
