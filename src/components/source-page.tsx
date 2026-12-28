@@ -34,6 +34,7 @@ export function SourcePage({ document, product, className = '' }: SourcePageProp
       <div
         className={`sq-source-fragment ${className}`}
         data-source-fragment
+        data-product-handle={product?.handle}
         dangerouslySetInnerHTML={{ __html: contentHtml }}
       />
       {product && (
