@@ -10,6 +10,10 @@ interface SourcePageProps {
 }
 
 export function SourcePage({ document, product, className = '' }: SourcePageProps) {
+  const contentHtml = product?.handle === 'dji-zenmuse-l2-lidar'
+    ? document.contentHtml.replace(/<slideshow-component\\b[\\s\\S]*?<\\/slideshow-component>/i, '')
+    : document.contentHtml;
+
   const productPayload = product ? {
     id: product.id,
     handle: product.handle,
@@ -30,7 +34,7 @@ export function SourcePage({ document, product, className = '' }: SourcePageProp
       <div
         className={`sq-source-fragment ${className}`}
         data-source-fragment
-        dangerouslySetInnerHTML={{ __html: document.contentHtml }}
+        dangerouslySetInnerHTML={{ __html: contentHtml }}
       />
       {product && (
         <StorefrontProductOverride product={{
