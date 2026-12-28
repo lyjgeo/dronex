@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/pr
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { supabasePublicConfig } from '../../../../lib/supabase/config';
+import { hasDronexAdminRole } from '../../../../lib/admin/permissions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,7 +33,11 @@ function isLocalRequest(request: NextRequest): boolean {
   return host === 'localhost' || host === '127.0.0.1';
 }
 
-async function authorizeAdminRequest(request: NextRequest): Promise<boolean> {
+type AdminAuthorization =
+  | { ok: true }
+  | { ok: false; status: number; message: string };
+
+async function authorizeAdminRequest(request: NextRequest): Promise<AdminAuthorization> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || supabasePublicConfig.url;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
     || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -41,12 +46,18 @@ async function authorizeAdminRequest(request: NextRequest): Promise<boolean> {
 
   // Keep the existing local-only development mode for projects without Supabase.
   if (!supabaseUrl || !supabaseKey) {
-    return process.env.NODE_ENV === 'development' && isLocalRequest(request);
+    return process.env.NODE_ENV === 'development' && isLocalRequest(request)
+      ? { ok: true }
+      : { ok: false, status: 503, message: '管理员身份服务尚未配置。' };
   }
 
-  if (!authorization?.startsWith('Bearer ')) return false;
+  if (!authorization?.startsWith('Bearer ')) {
+    return { ok: false, status: 401, message: '当前正式域名没有检测到管理员登录会话。请在 dronexchina.com/admin 重新登录后再保存。' };
+  }
   const accessToken = authorization.slice('Bearer '.length).trim();
-  if (!accessToken) return false;
+  if (!accessToken) {
+    return { ok: false, status: 401, message: '管理员登录会话为空，请重新登录后再保存。' };
+  }
 
   const supabase = createClient(supabaseUrl, supabaseKey, {
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -54,16 +65,29 @@ async function authorizeAdminRequest(request: NextRequest): Promise<boolean> {
   });
 
   const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
-  if (userError || !userData.user) return false;
+  if (userError || !userData.user) {
+    return { ok: false, status: 401, message: '管理员登录会话已失效，请在正式域名重新登录后再保存。' };
+  }
 
   const { data: roles, error: rolesError } = await supabase
     .from('user_roles')
     .select('role')
     .eq('user_id', userData.user.id);
 
-  return !rolesError && (roles ?? []).some(
-    (entry: { role?: string }) => entry.role === 'admin' || entry.role === 'super_admin',
-  );
+  if (rolesError) {
+    console.error('[DRONEX admin source] user_roles lookup failed', {
+      code: rolesError.code,
+      message: rolesError.message,
+      userId: userData.user.id,
+    });
+    return { ok: false, status: 503, message: '管理员权限验证暂时失败：无法读取 user_roles 权限记录。请稍后重试。' };
+  }
+
+  if (!hasDronexAdminRole(roles)) {
+    return { ok: false, status: 403, message: '当前登录账号尚未分配 DRONEX admin 或 super_admin 角色。' };
+  }
+
+  return { ok: true };
 }
 
 function findElementRange(html: string, selector: { id?: string; className?: string }): { start: number; end: number } | null {
@@ -361,8 +385,9 @@ async function persistSource(target: SaveTarget, request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    if (!(await authorizeAdminRequest(request))) {
-      return responseError('没有源码保存权限。请使用具有 admin 或 super_admin 角色的账号登录。', 403);
+    const authorization = await authorizeAdminRequest(request);
+    if (!authorization.ok) {
+      return responseError(authorization.message, authorization.status);
     }
 
     const body = await request.json() as JsonRecord;
