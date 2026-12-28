@@ -21,13 +21,6 @@ function getAboutVisualGroupName(element: Element | null): string {
   const jack = element.closest("section#jack-li");
   if (jack) return "Meet Victor Li";
 
-  const reviews = element.closest("section#ebay-reviews");
-  if (reviews) return "eBay 买家评价";
-
-  // Product pages use a standalone .sq-ebay trust link rather than
-  // section#ebay-reviews. Treat that exact link as its own editable item.
-  if (element.closest("a.sq-ebay")) return "eBay 买家评价";
-
   const section = element.closest("section");
   if (section) {
     const heading = section.querySelector("h2, h3");
@@ -76,12 +69,6 @@ function getAboutVisualGroupTargets(
     const shield = element.closest("nav.sqsb");
     if (shield) {
       targets.add(shield);
-      continue;
-    }
-
-    const ebayReview = element.closest("a.sq-ebay");
-    if (ebayReview) {
-      targets.add(ebayReview);
       continue;
     }
 
@@ -391,6 +378,7 @@ import articleData from '../../../data/articles/index.json';
 import pageData from '../../../data/pages/index.json';
 import policyData from '../../../data/policies/index.json';
 import homeData from '../../../data/source/home.json';
+import { stripInactiveMarketplaceContent } from '../../lib/strip-inactive-marketplace-content';
 import { saveHomeSectionSource, savePageSource } from '../../lib/admin/source-editor-client';
 import { useAdmin } from '../admin-provider';
 import { AdminPageHeader } from './ui';
@@ -447,10 +435,16 @@ type DirectoryNode = {
   reference?: boolean;
 };
 
-const products = productData as ProductRecord[];
+const products = (productData as ProductRecord[]).map((product) => ({
+  ...product,
+  contentHtml: product.contentHtml ? stripInactiveMarketplaceContent(product.contentHtml) : product.contentHtml,
+}));
 const collections = collectionData as CollectionRecord[];
 const articles = articleData as ContentRecord[];
-const pages = pageData as ContentRecord[];
+const pages = (pageData as ContentRecord[]).map((page) => ({
+  ...page,
+  contentHtml: stripInactiveMarketplaceContent(page.contentHtml),
+}));
 const policies = policyData as ContentRecord[];
 const home = homeData as HomeRecord;
 
