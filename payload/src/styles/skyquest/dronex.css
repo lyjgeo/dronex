@@ -831,3 +831,37 @@ footer-component textarea {
     display: none !important;
   }
 }
+
+
+/* Correct the actual nested Shopify group-block structure on this product. */
+@media screen and (min-width: 990px) {
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .group-block {
+    display: contents !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .group-block > .group-block__media-wrapper {
+    display: none !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .group-block > .group-block-content {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    gap: 20px !important;
+    align-self: start !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > rte-formatter,
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-shield-summary {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+}
