@@ -434,3 +434,101 @@ footer-component textarea {
     object-position: center;
   }
 }
+
+
+/* DJI Zenmuse L2: use the original three-image grid and place details below it. */
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent product-component.product-information__grid {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 32px !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent .product-information__media,
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent .product-details {
+  display: block !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  flex: 0 0 auto !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  order: initial !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent .product-information__media {
+  order: 1 !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent .product-details {
+  order: 2 !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent media-gallery {
+  display: block !important;
+  position: relative !important;
+  width: 100% !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent slideshow-component,
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent slideshow-controls {
+  display: none !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+  width: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid > li {
+  display: block !important;
+  position: relative !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  overflow: hidden !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid .product-media-container__zoom-button {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: transparent !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid .product-media,
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid .product-media__image {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid .product-media__image {
+  position: relative !important;
+  object-fit: contain !important;
+  background: #ffffff !important;
+}
+
+@media (max-width: 749px) {
+  .sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent product-component.product-information__grid {
+    gap: 24px !important;
+  }
+
+  .sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+}
