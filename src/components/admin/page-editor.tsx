@@ -24,6 +24,10 @@ function getAboutVisualGroupName(element: Element | null): string {
   const reviews = element.closest("section#ebay-reviews");
   if (reviews) return "eBay 买家评价";
 
+  // Product pages use a standalone .sq-ebay trust link rather than
+  // section#ebay-reviews. Treat that exact link as its own editable item.
+  if (element.closest("a.sq-ebay")) return "eBay 买家评价";
+
   const section = element.closest("section");
   if (section) {
     const heading = section.querySelector("h2, h3");
@@ -72,6 +76,12 @@ function getAboutVisualGroupTargets(
     const shield = element.closest("nav.sqsb");
     if (shield) {
       targets.add(shield);
+      continue;
+    }
+
+    const ebayReview = element.closest("a.sq-ebay");
+    if (ebayReview) {
+      targets.add(ebayReview);
       continue;
     }
 
