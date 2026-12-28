@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/pr
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { supabasePublicConfig } from '../../../../lib/supabase/config';
+import { hasDronexAdminRole } from '../../../../lib/admin/permissions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -82,9 +83,7 @@ async function authorizeAdminRequest(request: NextRequest): Promise<AdminAuthori
     return { ok: false, status: 503, message: '管理员权限验证暂时失败：无法读取 user_roles 权限记录。请稍后重试。' };
   }
 
-  if (!(roles ?? []).some(
-    (entry: { role?: string }) => entry.role === 'admin' || entry.role === 'super_admin',
-  )) {
+  if (!hasDronexAdminRole(roles)) {
     return { ok: false, status: 403, message: '当前登录账号尚未分配 DRONEX admin 或 super_admin 角色。' };
   }
 
