@@ -868,7 +868,7 @@ footer-component textarea {
 
 
 /* L2 confirmed vertical product layout: gallery, purchase details, description. */
-.sq-source-fragment #MainContent product-component.product-information__grid {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) product-component.product-information__grid {
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
@@ -880,7 +880,7 @@ footer-component textarea {
   box-sizing: border-box !important;
 }
 
-.sq-source-fragment #MainContent product-component.product-information__grid > .product-information__media {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) product-component.product-information__grid > .product-information__media {
   order: 1 !important;
   display: block !important;
   position: relative !important;
@@ -891,7 +891,7 @@ footer-component textarea {
   margin: 0 auto !important;
 }
 
-.sq-source-fragment #MainContent product-component.product-information__grid > .product-details {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) product-component.product-information__grid > .product-details {
   order: 2 !important;
   display: block !important;
   position: relative !important;
@@ -906,9 +906,9 @@ footer-component textarea {
   padding: 0 !important;
 }
 
-.sq-source-fragment #MainContent .product-details > .group-block,
-.sq-source-fragment #MainContent .product-details .group-block-content,
-.sq-source-fragment #MainContent .product-details .layout-panel-flex {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-details > .group-block,
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-details .group-block-content,
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-details .layout-panel-flex {
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
@@ -920,11 +920,11 @@ footer-component textarea {
   overflow: visible !important;
 }
 
-.sq-source-fragment #MainContent .product-details .group-block__media-wrapper {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-details .group-block__media-wrapper {
   display: none !important;
 }
 
-.sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media media-gallery.media-gallery--grid {
   display: block !important;
   width: 100% !important;
   max-width: 1180px !important;
@@ -933,11 +933,11 @@ footer-component textarea {
 
 /* The HTML contains the same three photos in both slideshow and grid.
    Keep only the grid on every viewport to prevent duplicate images. */
-.sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > slideshow-component {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media media-gallery.media-gallery--grid > slideshow-component {
   display: none !important;
 }
 
-.sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   grid-auto-rows: auto !important;
@@ -951,9 +951,9 @@ footer-component textarea {
   list-style: none !important;
 }
 
-.sq-source-fragment #MainContent .product-information__media .media-gallery__grid > .product-media-container,
-.sq-source-fragment #MainContent .product-information__media .media-gallery__grid > .product-media-container:first-child,
-.sq-source-fragment #MainContent .product-information__media .media-gallery__grid > .product-media-container:not(:first-child) {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media .media-gallery__grid > .product-media-container,
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media .media-gallery__grid > .product-media-container:first-child,
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media .media-gallery__grid > .product-media-container:not(:first-child) {
   display: block !important;
   grid-column: auto !important;
   grid-row: auto !important;
@@ -969,14 +969,14 @@ footer-component textarea {
   border-radius: 8px !important;
 }
 
-.sq-source-fragment #MainContent .product-information__media .media-gallery__grid .product-media {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media .media-gallery__grid .product-media {
   display: block !important;
   width: 100% !important;
   height: 100% !important;
   min-height: 0 !important;
 }
 
-.sq-source-fragment #MainContent .product-information__media .media-gallery__grid img.product-media__image {
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media .media-gallery__grid img.product-media__image {
   display: block !important;
   width: 100% !important;
   height: 100% !important;
@@ -988,12 +988,12 @@ footer-component textarea {
 }
 
 @media screen and (max-width: 749px) {
-  .sq-source-fragment #MainContent product-component.product-information__grid {
+  .sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) product-component.product-information__grid {
     width: calc(100% - 24px) !important;
     gap: 20px !important;
   }
 
-  .sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+  .sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
     gap: 6px !important;
   }
 }
