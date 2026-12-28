@@ -375,6 +375,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import productData from '../../../data/products/index.json';
 import collectionData from '../../../data/collections/index.json';
 import articleData from '../../../data/articles/index.json';
+import blogData from '../../../data/source/blog.json';
 import pageData from '../../../data/pages/index.json';
 import policyData from '../../../data/policies/index.json';
 import homeData from '../../../data/source/home.json';
@@ -422,7 +423,7 @@ type HomeRecord = {
   contentHtml: string;
 };
 
-type EditorKind = 'page' | 'product' | 'collection' | 'article' | 'policy' | 'home-module' | 'hero' | 'utility';
+type EditorKind = 'page' | 'product' | 'collection' | 'article' | 'policy' | 'blog-index' | 'home-module' | 'hero' | 'utility';
 
 type DirectoryNode = {
   id: string;
@@ -441,6 +442,7 @@ const products = (productData as ProductRecord[]).map((product) => ({
 }));
 const collections = collectionData as CollectionRecord[];
 const articles = articleData as ContentRecord[];
+const blogIndex = blogData as ContentRecord;
 const pages = (pageData as ContentRecord[]).map((page) => ({
   ...page,
   contentHtml: stripInactiveMarketplaceContent(page.contentHtml),
@@ -770,7 +772,8 @@ function buildDirectory(): DirectoryNode[] {
       id: 'support:guides',
       label: 'Guides & Insights',
       path: '/blogs/guides',
-      kind: 'utility',
+      kind: 'blog-index',
+      source: blogIndex,
       children: articles.map((article) => ({
         id: `article:${article.path}`,
         label: article.title || article.path,
@@ -1106,7 +1109,7 @@ export function AdminPageEditor() {
               ? makeProductForm(source as ProductRecord, savedOverride)
               : makePageForm(source, savedOverride);
           setForm(legacyForm);
-          void savePageSource(selected.kind as 'page' | 'product' | 'collection' | 'article' | 'policy', selectedPath, legacyForm)
+          void savePageSource(selected.kind as 'page' | 'product' | 'collection' | 'article' | 'policy' | 'blog-index', selectedPath, legacyForm)
             .then(() => clearLegacyPageOverride(selectedPath))
             .then(() => window.location.reload())
             .catch((error: unknown) => { legacyMigrationAttempted.current.delete(migrationKey); window.alert(error instanceof Error ? error.message : '旧页面内容迁移失败。'); });
@@ -1177,7 +1180,7 @@ export function AdminPageEditor() {
         if (savedModuleOverride) await clearLegacyHomepageSection(selected.moduleId);
       } else if (selectedPath && selected.kind !== 'hero' && selected.kind !== 'utility') {
         imageRegistrySource = form.contentHtml;
-        saveResult = await savePageSource(selected.kind as 'page' | 'product' | 'collection' | 'article' | 'policy', selectedPath, form);
+        saveResult = await savePageSource(selected.kind as 'page' | 'product' | 'collection' | 'article' | 'policy' | 'blog-index', selectedPath, form);
         if (savedOverride) await clearLegacyPageOverride(selectedPath);
       } else {
         return;
