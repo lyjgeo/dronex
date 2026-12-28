@@ -1,0 +1,13 @@
+/**
+ * Removes inactive marketplace badges, links, and references from customer-facing
+ * source HTML. The original imported source records remain untouched.
+ */
+export function stripInactiveMarketplaceContent(html: string): string {
+  return html
+    .replace(/\\s*<a\\b(?=[^>]*\\bsq-ebay\\b)[\\s\\S]*?<\\/a>\\s*<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, '')
+    .replace(/\\s*<section\\b(?=[^>]*id=["']ebay-reviews["'])[\\s\\S]*?<\\/section>/gi, '')
+    .replace(/\\s*<p\\b[^>]*>\\s*eBay\\s*:[\\s\\S]*?<\\/p>/gi, '')
+    .replace(/I was a little nervous about spending this much money on eBay, but this seller made the entire process easy and reassuring\\./gi, '')
+    .replace(/25\\+ year eBayer here\\./gi, '')
+    .replace(/One of the best eBay purchasing experiences so far!/gi, '');
+}

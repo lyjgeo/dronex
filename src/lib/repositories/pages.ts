@@ -3,20 +3,27 @@ import policyData from '../../../data/policies/index.json';
 import homeData from '../../../data/source/home.json';
 import layoutData from '../../../data/source/layout.json';
 import type { ContentPage, SiteLayoutSource, SourceDocument } from '../types';
+import { stripInactiveMarketplaceContent } from '../strip-inactive-marketplace-content';
 
 const pages = pageData as ContentPage[];
 const policies = policyData as ContentPage[];
 
+function cleanPage(page: ContentPage): ContentPage {
+  return { ...page, contentHtml: stripInactiveMarketplaceContent(page.contentHtml) };
+}
+
 export async function getPage(handle: string): Promise<ContentPage | null> {
-  return pages.find((page) => page.handle === handle) || null;
+  const page = pages.find((item) => item.handle === handle);
+  return page ? cleanPage(page) : null;
 }
 
 export async function listPages(): Promise<ContentPage[]> {
-  return pages;
+  return pages.map(cleanPage);
 }
 
 export async function getPolicy(handle: string): Promise<ContentPage | null> {
-  return policies.find((policy) => policy.handle === handle) || null;
+  const policy = policies.find((item) => item.handle === handle);
+  return policy ? cleanPage(policy) : null;
 }
 
 export async function getHomeDocument(): Promise<SourceDocument> {
@@ -24,5 +31,6 @@ export async function getHomeDocument(): Promise<SourceDocument> {
 }
 
 export async function getSiteLayoutSource(): Promise<SiteLayoutSource> {
-  return layoutData as SiteLayoutSource;
+  const layout = layoutData as SiteLayoutSource;
+  return { ...layout, footerHtml: stripInactiveMarketplaceContent(layout.footerHtml) };
 }
