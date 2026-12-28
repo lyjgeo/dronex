@@ -64,9 +64,9 @@ export function saveHomeSectionSource(sectionId: string, sectionHtml: string): P
 }
 
 export function savePageSource(
-  kind: 'page' | 'product' | 'collection' | 'article' | 'policy',
+  kind: 'page' | 'product' | 'collection' | 'article' | 'policy' | 'blog-index',
   path: string,
   values: SourcePageValues,
 ): Promise<SourceWriteResult> {
-  return writeSource({ action: 'save-page', kind, path, values });
+  return writeSource({ action: kind === 'blog-index' ? 'save-blog-index' : 'save-page', kind, path, values });
 }

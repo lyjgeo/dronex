@@ -9,6 +9,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const HOME_FILE = 'data/source/home.json';
+const BLOG_INDEX_FILE = 'data/source/blog.json';
 const RECORD_FILES = {
   page: 'data/pages/index.json',
   policy: 'data/policies/index.json',
@@ -205,6 +206,24 @@ function updatePageRecord(raw: string, kind: EditorKind, pagePath: string, value
     }
   }
   return serializeJson(data, raw);
+}
+
+function updateBlogIndexRecord(raw: string, pagePath: string, values: unknown): string {
+  if (pagePath !== '/blogs/guides') throw new Error('Guides 页面路径不匹配，已停止保存。');
+  if (!values || typeof values !== 'object' || Array.isArray(values)) throw new Error('Guides 页面内容无效。');
+  const input = values as JsonRecord;
+  if (typeof input.contentHtml === 'string' && input.contentHtml.length > 4_000_000) {
+    throw new Error('Guides 页面源码内容超过 4 MB，已停止保存。');
+  }
+  const document = JSON.parse(raw) as JsonRecord;
+  if (document.handle !== 'guides' || document.path !== '/blogs/guides' || typeof document.contentHtml !== 'string') {
+    throw new Error('data/source/blog.json 结构与预期不符，已停止保存。');
+  }
+  if (typeof input.title === 'string') document.title = input.title;
+  if (typeof input.metaTitle === 'string') document.metaTitle = input.metaTitle;
+  if (typeof input.description === 'string') document.description = input.description;
+  if (typeof input.contentHtml === 'string') document.contentHtml = input.contentHtml;
+  return serializeJson(document, raw);
 }
 
 function utf8ToBase64(value: string): string {
@@ -422,6 +441,14 @@ export async function POST(request: NextRequest) {
       if (typeof home.contentHtml !== 'string') throw new Error('home.json 缺少 contentHtml。');
       home.contentHtml = replaceHomeSection(home.contentHtml, body.sectionId, body.sectionHtml);
       target = { file: relativeFile, content: serializeJson(home, current.content), ...(current.sha ? { expectedSha: current.sha } : {}) };
+    } else if (body.action === 'save-blog-index') {
+      if (typeof body.path !== 'string') return responseError('Guides 页面路径缺失。', 400);
+      const current = await readSourceForEdit(BLOG_INDEX_FILE, request);
+      target = {
+        file: BLOG_INDEX_FILE,
+        content: updateBlogIndexRecord(current.content, body.path, body.values),
+        ...(current.sha ? { expectedSha: current.sha } : {}),
+      };
     } else if (body.action === 'save-page') {
       if (typeof body.kind !== 'string' || !Object.prototype.hasOwnProperty.call(RECORD_FILES, body.kind)) {
         return responseError('不支持的页面类型。', 400);
