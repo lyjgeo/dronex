@@ -10,7 +10,7 @@ interface SourcePageProps {
 }
 
 export function SourcePage({ document, product, className = '' }: SourcePageProps) {
-  const contentHtml = product?.handle === 'dji-zenmuse-l2-lidar'
+  const contentHtml = ['dji-zenmuse-l2-lidar', 'dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400', 'dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk', 'dji-zenmuse-p1'].includes(product?.handle ?? '')
     ? document.contentHtml.replace(/<slideshow-component\b[\s\S]*?<\/slideshow-component>/i, '')
     : document.contentHtml;
 
