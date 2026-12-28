@@ -666,3 +666,164 @@ footer-component textarea {
     grid-row: auto !important;
   }
 }
+
+
+/* L2 product page layout v3: one desktop gallery, balanced purchase panel,
+   and full-width product information below the gallery/purchase row. */
+@media screen and (min-width: 990px) {
+  #MainContent .sq-source-fragment product-component.product-information__grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.08fr) minmax(380px, 0.92fr) !important;
+    grid-template-rows: auto auto;
+    align-items: start !important;
+    column-gap: clamp(28px, 3vw, 52px) !important;
+    row-gap: 42px !important;
+    width: min(100% - 64px, 1440px) !important;
+    max-width: 1440px !important;
+    margin-inline: auto !important;
+  }
+
+  #MainContent .sq-source-fragment .product-information__media {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    align-self: start !important;
+  }
+
+  /* Desktop uses the three-image grid only; never render the giant carousel too. */
+  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > slideshow-component {
+    display: none !important;
+  }
+
+  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-rows: auto !important;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: none !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+  }
+
+  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid > .product-media-container,
+  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid > .product-media-container:first-child,
+  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid > .product-media-container:not(:first-child) {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 1 / 1 !important;
+    overflow: hidden !important;
+    background: #fff !important;
+    border: 1px solid #e1e8ef !important;
+    border-radius: 8px !important;
+  }
+
+  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid .product-media {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+
+  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid img.product-media__image {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    object-position: center !important;
+    padding: 8px !important;
+    background: #fff !important;
+  }
+
+  /* Flatten only the product-details wrappers so the purchase panel stays
+     beside the gallery while long description blocks span the full page. */
+  #MainContent .sq-source-fragment .product-details {
+    display: contents !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block {
+    display: contents !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content {
+    display: contents !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .layout-panel-flex {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    align-self: start !important;
+    gap: 20px !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > rte-formatter,
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-ship-proof,
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-reward-line,
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-quote-cta,
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-shield-summary {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > rte-formatter {
+    margin-top: 0 !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > rte-formatter:has(h2) {
+    padding: 24px 0 !important;
+    border-top: 1px solid #e1e8ef !important;
+  }
+}
+
+/* Tablet: retain a single gallery above the purchase details. */
+@media screen and (min-width: 750px) and (max-width: 989px) {
+  #MainContent .sq-source-fragment product-component.product-information__grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 28px !important;
+    width: min(100% - 40px, 820px) !important;
+    margin-inline: auto !important;
+  }
+
+  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > slideshow-component {
+    display: none !important;
+  }
+
+  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    aspect-ratio: auto !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  #MainContent .sq-source-fragment .product-details > .group-block,
+  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content {
+    display: block !important;
+  }
+}
+
+/* Mobile: use the native swipe carousel and hide the duplicate desktop grid. */
+@media screen and (max-width: 749px) {
+  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > slideshow-component {
+    display: block !important;
+  }
+
+  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+    display: none !important;
+  }
+}
