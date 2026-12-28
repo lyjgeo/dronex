@@ -378,6 +378,7 @@ import articleData from '../../../data/articles/index.json';
 import pageData from '../../../data/pages/index.json';
 import policyData from '../../../data/policies/index.json';
 import homeData from '../../../data/source/home.json';
+import { stripInactiveMarketplaceContent } from '../../lib/strip-inactive-marketplace-content';
 import { saveHomeSectionSource, savePageSource } from '../../lib/admin/source-editor-client';
 import { useAdmin } from '../admin-provider';
 import { AdminPageHeader } from './ui';
@@ -434,10 +435,16 @@ type DirectoryNode = {
   reference?: boolean;
 };
 
-const products = productData as ProductRecord[];
+const products = (productData as ProductRecord[]).map((product) => ({
+  ...product,
+  contentHtml: product.contentHtml ? stripInactiveMarketplaceContent(product.contentHtml) : product.contentHtml,
+}));
 const collections = collectionData as CollectionRecord[];
 const articles = articleData as ContentRecord[];
-const pages = pageData as ContentRecord[];
+const pages = (pageData as ContentRecord[]).map((page) => ({
+  ...page,
+  contentHtml: stripInactiveMarketplaceContent(page.contentHtml),
+}));
 const policies = policyData as ContentRecord[];
 const home = homeData as HomeRecord;
 
