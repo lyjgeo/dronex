@@ -671,7 +671,7 @@ footer-component textarea {
 /* L2 product page layout v3: one desktop gallery, balanced purchase panel,
    and full-width product information below the gallery/purchase row. */
 @media screen and (min-width: 990px) {
-  #MainContent .sq-source-fragment product-component.product-information__grid {
+  .sq-source-fragment #MainContent product-component.product-information__grid {
     display: grid !important;
     grid-template-columns: minmax(0, 1.08fr) minmax(380px, 0.92fr) !important;
     grid-template-rows: auto auto;
@@ -683,7 +683,7 @@ footer-component textarea {
     margin-inline: auto !important;
   }
 
-  #MainContent .sq-source-fragment .product-information__media {
+  .sq-source-fragment #MainContent .product-information__media {
     grid-column: 1 !important;
     grid-row: 1 !important;
     width: 100% !important;
@@ -692,11 +692,11 @@ footer-component textarea {
   }
 
   /* Desktop uses the three-image grid only; never render the giant carousel too. */
-  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > slideshow-component {
+  .sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > slideshow-component {
     display: none !important;
   }
 
-  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+  .sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     grid-template-rows: auto !important;
@@ -707,9 +707,9 @@ footer-component textarea {
     margin: 0 !important;
   }
 
-  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid > .product-media-container,
-  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid > .product-media-container:first-child,
-  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid > .product-media-container:not(:first-child) {
+  .sq-source-fragment #MainContent .product-information__media .media-gallery__grid > .product-media-container,
+  .sq-source-fragment #MainContent .product-information__media .media-gallery__grid > .product-media-container:first-child,
+  .sq-source-fragment #MainContent .product-information__media .media-gallery__grid > .product-media-container:not(:first-child) {
     grid-column: auto !important;
     grid-row: auto !important;
     width: 100% !important;
@@ -724,14 +724,14 @@ footer-component textarea {
     border-radius: 8px !important;
   }
 
-  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid .product-media {
+  .sq-source-fragment #MainContent .product-information__media .media-gallery__grid .product-media {
     display: block !important;
     width: 100% !important;
     height: 100% !important;
     min-height: 0 !important;
   }
 
-  #MainContent .sq-source-fragment .product-information__media .media-gallery__grid img.product-media__image {
+  .sq-source-fragment #MainContent .product-information__media .media-gallery__grid img.product-media__image {
     display: block !important;
     width: 100% !important;
     height: 100% !important;
@@ -743,23 +743,23 @@ footer-component textarea {
 
   /* Flatten only the product-details wrappers so the purchase panel stays
      beside the gallery while long description blocks span the full page. */
-  #MainContent .sq-source-fragment .product-details {
+  .sq-source-fragment #MainContent .product-details {
     display: contents !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block {
+  .sq-source-fragment #MainContent .product-details > .group-block {
     display: contents !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block__media-wrapper {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block__media-wrapper {
     display: none !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content {
     display: contents !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .layout-panel-flex {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > .layout-panel-flex {
     grid-column: 2 !important;
     grid-row: 1 !important;
     width: 100% !important;
@@ -768,22 +768,22 @@ footer-component textarea {
     gap: 20px !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > rte-formatter,
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-ship-proof,
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-reward-line,
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-quote-cta,
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-shield-summary {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > rte-formatter,
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > .sq-ship-proof,
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > .sq-reward-line,
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > .sq-quote-cta,
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > .sq-shield-summary {
     grid-column: 1 / -1 !important;
     width: 100% !important;
     max-width: none !important;
     min-width: 0 !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > rte-formatter {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > rte-formatter {
     margin-top: 0 !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > rte-formatter:has(h2) {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > rte-formatter:has(h2) {
     padding: 24px 0 !important;
     border-top: 1px solid #e1e8ef !important;
   }
@@ -791,7 +791,7 @@ footer-component textarea {
 
 /* Tablet: retain a single gallery above the purchase details. */
 @media screen and (min-width: 750px) and (max-width: 989px) {
-  #MainContent .sq-source-fragment product-component.product-information__grid {
+  .sq-source-fragment #MainContent product-component.product-information__grid {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
     row-gap: 28px !important;
@@ -799,35 +799,35 @@ footer-component textarea {
     margin-inline: auto !important;
   }
 
-  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > slideshow-component {
+  .sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > slideshow-component {
     display: none !important;
   }
 
-  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+  .sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 10px !important;
     aspect-ratio: auto !important;
   }
 
-  #MainContent .sq-source-fragment .product-details {
+  .sq-source-fragment #MainContent .product-details {
     display: block !important;
     width: 100% !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block,
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content {
+  .sq-source-fragment #MainContent .product-details > .group-block,
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content {
     display: block !important;
   }
 }
 
 /* Mobile: use the native swipe carousel and hide the duplicate desktop grid. */
 @media screen and (max-width: 749px) {
-  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > slideshow-component {
+  .sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > slideshow-component {
     display: block !important;
   }
 
-  #MainContent .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
+  .sq-source-fragment #MainContent .product-information__media media-gallery.media-gallery--grid > ul.media-gallery__grid {
     display: none !important;
   }
 }
@@ -835,15 +835,15 @@ footer-component textarea {
 
 /* Correct the actual nested Shopify group-block structure on this product. */
 @media screen and (min-width: 990px) {
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .group-block {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > .group-block {
     display: contents !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .group-block > .group-block__media-wrapper {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > .group-block > .group-block__media-wrapper {
     display: none !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .group-block > .group-block-content {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > .group-block > .group-block-content {
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
@@ -857,8 +857,8 @@ footer-component textarea {
     align-self: start !important;
   }
 
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > rte-formatter,
-  #MainContent .sq-source-fragment .product-details > .group-block > .group-block-content > .sq-shield-summary {
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > rte-formatter,
+  .sq-source-fragment #MainContent .product-details > .group-block > .group-block-content > .sq-shield-summary {
     grid-column: 1 / -1 !important;
     width: 100% !important;
     max-width: none !important;
