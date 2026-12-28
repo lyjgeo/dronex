@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getSupabaseClient } from '../../lib/supabase/client';
+import { hasDronexAdminRole } from '../../lib/admin/permissions';
 import { isSupabaseConfigured } from '../../lib/supabase/config';
 import productData from '../../../data/products/index.json';
 import { applyProductOverride, formatMoney } from '../../lib/admin/store';
@@ -83,7 +84,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         .select('role')
         .eq('user_id', userData.user.id);
       if (!active) return;
-      if (roleError || !roleRows?.some((row) => row.role === 'admin' || row.role === 'super_admin')) {
+      if (roleError || !hasDronexAdminRole(roleRows)) {
         setAuthStatus('denied');
         return;
       }
