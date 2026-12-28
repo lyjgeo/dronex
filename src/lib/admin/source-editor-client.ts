@@ -20,9 +20,23 @@ export interface SourceWriteResult {
 
 async function writeSource(payload: Record<string, unknown>): Promise<SourceWriteResult> {
   const supabase = getSupabaseClient();
-  const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (sessionData.session?.access_token) headers.Authorization = `Bearer ${sessionData.session.access_token}`;
+  if (!supabase) {
+    throw new Error('Supabase 登录服务未连接。请从 dronexchina.com/admin 登录后再保存。');
+  }
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) {
+    throw new Error(`读取管理员登录会话失败：${sessionError.message}`);
+  }
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) {
+    throw new Error('当前正式域名没有管理员登录会话。请在 dronexchina.com/admin 重新登录后再保存。');
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${accessToken}`,
+  };
 
   const response = await fetch('/api/admin/source', {
     method: 'POST',
