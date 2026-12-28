@@ -436,16 +436,16 @@ footer-component textarea {
 }
 
 
-/* DJI Zenmuse L2: use the original three-image grid and place details below it. */
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent product-component.product-information__grid {
+/* DJI Zenmuse L2, L3, H30T and P1: use the original three-image grid and place details below it. */
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent product-component.product-information__grid {
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
   gap: 32px !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent .product-information__media,
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent .product-details {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent .product-information__media,
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent .product-details {
   display: block !important;
   position: relative !important;
   inset: auto !important;
@@ -458,15 +458,15 @@ footer-component textarea {
   order: initial !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent .product-information__media {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent .product-information__media {
   order: 1 !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent .product-details {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent .product-details {
   order: 2 !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent media-gallery {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent media-gallery {
   display: block !important;
   position: relative !important;
   width: 100% !important;
@@ -474,12 +474,12 @@ footer-component textarea {
   overflow: visible !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent slideshow-component,
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent slideshow-controls {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent slideshow-component,
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent slideshow-controls {
   display: none !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent ul.media-gallery__grid {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 16px !important;
@@ -489,7 +489,7 @@ footer-component textarea {
   padding: 0 !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid > li {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent ul.media-gallery__grid > li {
   display: block !important;
   position: relative !important;
   width: 100% !important;
@@ -500,7 +500,7 @@ footer-component textarea {
   overflow: hidden !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid .product-media-container__zoom-button {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent ul.media-gallery__grid .product-media-container__zoom-button {
   background: transparent !important;
   background-color: transparent !important;
   background-image: none !important;
@@ -509,25 +509,25 @@ footer-component textarea {
   color: transparent !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid .product-media,
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid .product-media__image {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent ul.media-gallery__grid .product-media,
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent ul.media-gallery__grid .product-media__image {
   display: block !important;
   width: 100% !important;
   height: 100% !important;
 }
 
-.sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid .product-media__image {
+.sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent ul.media-gallery__grid .product-media__image {
   position: relative !important;
   object-fit: contain !important;
   background: #ffffff !important;
 }
 
 @media (max-width: 749px) {
-  .sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent product-component.product-information__grid {
+  .sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent product-component.product-information__grid {
     gap: 24px !important;
   }
 
-  .sq-source-fragment[data-product-handle="dji-zenmuse-l2-lidar"] #MainContent ul.media-gallery__grid {
+  .sq-source-fragment:is([data-product-handle="dji-zenmuse-l2-lidar"], [data-product-handle="dji-zenmuse-l3-lidar-mapping-payload-for-matrice-400"], [data-product-handle="dji-zenmuse-h30t-thermal-camera-payload-for-matrice-400-350-rtk-300-rtk"], [data-product-handle="dji-zenmuse-p1"]) #MainContent ul.media-gallery__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 8px !important;
   }
