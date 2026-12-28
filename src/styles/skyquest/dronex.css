@@ -434,3 +434,72 @@ footer-component textarea {
     object-position: center;
   }
 }
+
+
+/* DJI Zenmuse L2: show the three original gallery images above product details. */
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) product-component.product-information__grid {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 32px !important;
+}
+
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media,
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-details {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  flex: 0 0 auto !important;
+}
+
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-information__media {
+  order: 1 !important;
+}
+
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-details {
+  order: 2 !important;
+}
+
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) slideshow-component {
+  display: none !important;
+}
+
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) ul.media-gallery__grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) ul.media-gallery__grid > li {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-media-container__zoom-button {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) .product-media-container__zoom-button:hover {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+@media (max-width: 749px) {
+  .sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) product-component.product-information__grid {
+    gap: 24px !important;
+  }
+
+  .sq-source-fragment #MainContent:has(.product-information__media img[src*="01-l2-open-082e5d53cf.jpg"]) ul.media-gallery__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+}
