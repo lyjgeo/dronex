@@ -11,7 +11,7 @@ interface SourcePageProps {
 
 export function SourcePage({ document, product, className = '' }: SourcePageProps) {
   const contentHtml = product?.handle === 'dji-zenmuse-l2-lidar'
-    ? document.contentHtml.replace(/<slideshow-component\\b[\\s\\S]*?<\\/slideshow-component>/i, '')
+    ? document.contentHtml.replace(/<slideshow-component\b[\s\S]*?<\/slideshow-component>/i, '')
     : document.contentHtml;
 
   const productPayload = product ? {
@@ -48,7 +48,7 @@ export function SourcePage({ document, product, className = '' }: SourcePageProp
         <script
           id="sq-product-data"
           type="application/json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(productPayload).replace(/</g, '\\u003c') }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(productPayload).replace(/</g, '\u003c') }}
         />
       )}
     </>
