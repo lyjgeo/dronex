@@ -448,20 +448,18 @@ footer-component textarea {
   box-shadow: none !important;
 }
 
-/* DJI / Shopify product detail recovery.
-   The imported theme stylesheet does not contain the core product-information
-   grid rules, so restore the intended media-left desktop layout locally. */
-#MainContent .product-information {
+/* Product detail layout recovery. Scope all rules to imported source fragments. */
+.sq-source-fragment .product-information {
   width: 100%;
   min-width: 0;
 }
 
-#MainContent .product-information__grid {
+.sq-source-fragment .product-information__grid {
   display: grid !important;
-  grid-template-columns: minmax(0, 1.18fr) minmax(340px, 0.82fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
   align-items: start;
-  column-gap: clamp(28px, 3.5vw, 56px);
-  row-gap: 32px;
+  column-gap: clamp(28px, 3vw, 48px);
+  row-gap: 28px;
   width: min(100%, 1440px);
   min-width: 0;
   margin-inline: auto;
@@ -469,7 +467,7 @@ footer-component textarea {
   box-sizing: border-box;
 }
 
-#MainContent .product-information__grid > .product-information__media {
+.sq-source-fragment .product-information__grid > .product-information__media {
   grid-column: 1;
   grid-row: 1;
   position: relative;
@@ -479,12 +477,10 @@ footer-component textarea {
   overflow: visible;
 }
 
-#MainContent .product-information__grid > .product-details {
+.sq-source-fragment .product-information__grid > .product-details {
   grid-column: 2;
   grid-row: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
+  display: block;
   position: relative;
   inset: auto;
   width: 100%;
@@ -493,44 +489,92 @@ footer-component textarea {
   min-height: 0;
   max-height: none;
   overflow: visible;
+  padding: 0;
 }
 
-#MainContent .product-information__grid > .product-details > .group-block,
-#MainContent .product-information__grid > .product-details .group-block-content {
+.sq-source-fragment .product-information__grid > .product-details > .group-block,
+.sq-source-fragment .product-information__grid > .product-details .group-block-content {
   width: 100%;
   min-width: 0;
+  margin-inline: 0;
 }
 
-#MainContent .product-information__media media-gallery {
+.sq-source-fragment .product-information__media media-gallery {
   display: block;
   position: relative;
   width: 100%;
   min-width: 0;
 }
 
-#MainContent .product-information__media .media-gallery__grid {
+/* On desktop the source HTML contains both a slideshow and its grid copy.
+   Show only the grid copy; otherwise the first slide occupies a huge block. */
+@media screen and (min-width: 750px) {
+  .sq-source-fragment .product-information__media media-gallery.media-gallery--grid slideshow-component {
+    display: none !important;
+  }
+
+  .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > .media-gallery__grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: clamp(8px, 1vw, 14px);
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1.5 / 1;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .sq-source-fragment .product-information__media .media-gallery__grid > .product-media-container:first-child {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .sq-source-fragment .product-information__media .media-gallery__grid > .product-media-container:not(:first-child) {
+    grid-column: 2;
+  }
+
+  .sq-source-fragment .product-information__media .media-gallery__grid > .product-media-container {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+}
+
+.sq-source-fragment .product-information__media .product-media-container {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.sq-source-fragment .product-information__media .product-media-container .product-media {
   width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
 }
 
-#MainContent .product-information__media .product-media-container {
-  min-width: 0;
-  max-width: 100%;
-}
-
-#MainContent .product-information__media .product-media__image {
+.sq-source-fragment .product-information__media .product-media-container img.product-media__image {
   display: block;
   width: 100%;
   height: 100%;
+  max-width: 100%;
   object-fit: contain;
+  object-position: center;
+  padding: 0;
+  transform: none;
 }
 
-/* The DRONEX primary-button rule has higher class specificity than the
-   theme's .button-unstyled rule. Use the page ID to keep the zoom hit-area
-   transparent instead of painting a solid blue layer over each photo. */
-#MainContent .product-media-container__zoom-button.button.button-unstyled,
-#MainContent .product-media-container__zoom-button.button.button-unstyled:hover,
-#MainContent .product-media-container__zoom-button.button.button-unstyled:focus-visible {
+/* Shopify zoom hit areas are full-size buttons; keep them transparent. */
+.sq-source-fragment .product-media-container__zoom-button,
+.sq-source-fragment .product-media-container__zoom-button:hover,
+.sq-source-fragment .product-media-container__zoom-button:focus-visible {
   background: transparent !important;
   background-color: transparent !important;
   border-color: transparent !important;
@@ -539,102 +583,46 @@ footer-component textarea {
 }
 
 @media screen and (min-width: 750px) and (max-width: 989px) {
-  #MainContent .product-information__grid {
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr);
-    column-gap: 24px;
-    padding-inline: 16px;
+  .sq-source-fragment .product-information__grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 26px;
+    padding-inline: 20px;
+  }
+
+  .sq-source-fragment .product-information__grid > .product-information__media,
+  .sq-source-fragment .product-information__grid > .product-details {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .sq-source-fragment .product-information__media .media-gallery__grid {
+    max-width: 760px;
+    margin-inline: auto;
   }
 }
 
 @media screen and (max-width: 749px) {
-  #MainContent .product-information__grid {
+  .sq-source-fragment .product-information__grid {
     grid-template-columns: minmax(0, 1fr);
     column-gap: 0;
-    row-gap: 24px;
+    row-gap: 22px;
     padding-inline: 12px;
   }
 
-  #MainContent .product-information__grid > .product-information__media,
-  #MainContent .product-information__grid > .product-details {
+  .sq-source-fragment .product-information__grid > .product-information__media,
+  .sq-source-fragment .product-information__grid > .product-details {
     grid-column: 1;
     grid-row: auto;
     width: 100%;
     max-height: none;
     overflow: visible;
   }
-}
 
-
-/* DJI/product detail visual refinement: balanced gallery + information columns. */
-@media screen and (min-width: 990px) {
-  .sq-source-fragment .product-information__grid {
-    grid-template-columns: minmax(0, 1.12fr) minmax(380px, 0.88fr) !important;
-    align-items: start;
-    column-gap: clamp(32px, 3.5vw, 56px);
-    row-gap: 28px;
+  .sq-source-fragment .product-information__media media-gallery.media-gallery--grid slideshow-component {
+    display: block;
   }
 
-  .sq-source-fragment .product-information__grid > .product-information__media {
-    grid-column: 1 !important;
-    grid-row: 1 !important;
-    align-self: start;
-  }
-
-  .sq-source-fragment .product-information__grid > .product-details {
-    grid-column: 2 !important;
-    grid-row: 1 !important;
-    align-self: start;
-    position: relative;
-    top: auto;
-    max-width: 100%;
-    padding-top: 4px;
-  }
-}
-
-/* Use one prominent lead image, with the remaining product photos as a compact row. */
-.sq-source-fragment .product-information__media .media-gallery--two-column .media-gallery__grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  align-items: start;
-  gap: clamp(8px, 1vw, 14px);
-}
-
-@media screen and (min-width: 750px) {
-  .sq-source-fragment .product-information__media .media-gallery--two-column .media-gallery__grid > .product-media-container:first-child {
-    grid-column: 1 / -1 !important;
-    aspect-ratio: 1.45 / 1;
-    max-height: min(58vw, 620px);
-  }
-
-  .sq-source-fragment .product-information__media .media-gallery--two-column .media-gallery__grid > .product-media-container:not(:first-child) {
-    aspect-ratio: 1.35 / 1;
-    max-height: 300px;
-  }
-}
-
-.sq-source-fragment .product-information__media .product-media-container {
-  overflow: hidden;
-  border-radius: 4px;
-  background: #f5f7f9;
-}
-
-.sq-source-fragment .product-information__media .product-media-container img {
-  object-fit: contain;
-  padding: 10px;
-}
-
-.sq-source-fragment .product-information__grid > .product-details > .group-block {
-  margin-inline: 0;
-}
-
-@media screen and (max-width: 749px) {
-  .sq-source-fragment .product-information__media .media-gallery--two-column .media-gallery__grid {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-
-  .sq-source-fragment .product-information__media .media-gallery--two-column .media-gallery__grid > .product-media-container:first-child,
-  .sq-source-fragment .product-information__media .media-gallery--two-column .media-gallery__grid > .product-media-container:not(:first-child) {
-    grid-column: 1 !important;
-    aspect-ratio: 1 / 1;
-    max-height: none;
+  .sq-source-fragment .product-information__media media-gallery.media-gallery--grid > .media-gallery__grid {
+    display: none !important;
   }
 }
