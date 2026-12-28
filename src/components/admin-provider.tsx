@@ -21,6 +21,7 @@ import {
   type AdminStoreSettings,
 } from '../lib/admin/store';
 import { getSupabaseClient } from '../lib/supabase/client';
+import { hasDronexAdminRole } from '../lib/admin/permissions';
 
 interface AdminContextValue {
   state: AdminState;
@@ -65,9 +66,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
             .select('role')
             .eq('user_id', userData.user.id);
 
-          isAdmin = !rolesError && (roles ?? []).some(
-            (entry) => entry.role === 'admin' || entry.role === 'super_admin',
-          );
+          isAdmin = !rolesError && hasDronexAdminRole(roles);
         }
 
         if (!active) return;
