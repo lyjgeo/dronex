@@ -14,5 +14,10 @@ export function stripInactiveMarketplaceContent(html: string | undefined): strin
     .replaceAll('+1 (626) 702-1560', '+86-17361220132')
     .replaceAll('16267021560', '8617361220132')
     .replaceAll('626-702-1560', '+86-17361220132')
-    .replaceAll('California', 'HongKong');
+    .replaceAll('California', 'HongKong')
+    .replace(/\\s*<li\\b[^>]*>[\\s\\S]*?\\b(?:Alaska|Hawaii)\\b[\\s\\S]*?<\\/li>/gi, '')
+    .replace(/\\s*<p\\b[^>]*>[\\s\\S]*?\\b(?:Alaska|Hawaii)\\b[\\s\\S]*?<\\/p>/gi, '')
+    .replace(/\\s*<h[1-6]\\b[^>]*>[\\s\\S]*?\\b(?:Alaska|Hawaii)\\b[\\s\\S]*?<\\/h[1-6]>/gi, '')
+    .replace(/\\b(?:Alaska|Hawaii)\\b[^.!?]*(?:[.!?]|$)/gi, '')
+    .replace(/[^.!?]*\\b(?:Alaska|Hawaii)\\b[^.!?]*(?:[.!?]|$)/gi, '');
 }
