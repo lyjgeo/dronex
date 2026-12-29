@@ -4,6 +4,7 @@ import { CartDrawer } from '../components/cart-drawer';
 import { CartProvider } from '../components/cart-provider';
 import { SourceRuntime } from '../components/source-runtime';
 import { StorefrontSettings } from '../components/storefront-settings';
+import { SiteAnalytics } from '../components/site-analytics';
 import { getSiteLayoutSource } from '../lib/repositories/pages';
 import './globals.css';
 import '../styles/skyquest/head.css';
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <StorefrontSettings />
             {children}
             <div className="sq-source-footer" data-source-fragment dangerouslySetInnerHTML={{ __html: source.footerHtml }} />
+            <SiteAnalytics />
             <CartDrawer />
             <SourceRuntime />
           </CartProvider>
