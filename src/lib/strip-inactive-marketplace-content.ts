@@ -9,5 +9,9 @@ export function stripInactiveMarketplaceContent(html: string): string {
     .replace(/\s*<p\b[^>]*>\s*eBay\s*:[\s\S]*?<\/p>/gi, '')
     .replace(/I was a little nervous about spending this much money on eBay, but this seller made the entire process easy and reassuring\./gi, '')
     .replace(/25\+ year eBayer here\./gi, '')
-    .replace(/One of the best eBay purchasing experiences so far!/gi, '');
+    .replace(/One of the best eBay purchasing experiences so far!/gi, '')
+    .replaceAll('+1 (626) 702-1560', '+86-17361220132')
+    .replaceAll('16267021560', '8617361220132')
+    .replaceAll('626-702-1560', '+86-17361220132')
+    .replaceAll('California', 'HongKong');
 }
