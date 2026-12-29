@@ -1,6 +1,7 @@
 import articleData from '../../../data/articles/index.json';
 import blogData from '../../../data/source/blog.json';
 import type { ContentPage, SourceDocument } from '../types';
+import { stripInactiveMarketplaceContent } from '../strip-inactive-marketplace-content';
 
 const articles = articleData as ContentPage[];
 
