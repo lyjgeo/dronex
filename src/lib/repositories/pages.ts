@@ -45,5 +45,9 @@ export async function getHomeDocument(): Promise<SourceDocument> {
 
 export async function getSiteLayoutSource(): Promise<SiteLayoutSource> {
   const layout = layoutData as SiteLayoutSource;
-  return { ...layout, footerHtml: stripInactiveMarketplaceContent(layout.footerHtml) };
+  return {
+    ...layout,
+    headerHtml: stripInactiveMarketplaceContent(layout.headerHtml),
+    footerHtml: stripInactiveMarketplaceContent(layout.footerHtml),
+  };
 }
