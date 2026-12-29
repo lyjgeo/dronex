@@ -37,6 +37,7 @@ export async function getHomeDocument(): Promise<SourceDocument> {
   return {
     ...home,
     title: stripInactiveMarketplaceContent(home.title),
+    metaTitle: stripInactiveMarketplaceContent(home.metaTitle),
     description: stripInactiveMarketplaceContent(home.description),
     contentHtml: stripInactiveMarketplaceContent(home.contentHtml),
   };
