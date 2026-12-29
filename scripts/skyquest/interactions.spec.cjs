@@ -143,7 +143,9 @@ test('DRONEX and Victor Li branding is consistent across content and metadata', 
   await expect(page).toHaveTitle(/DRONEX/);
   const homeText = await page.locator('body').innerText();
   expect(homeText).toContain('DRONEX');
-  expect(homeText).toContain('Meet Victor Li');
+  const homeStory = page.locator('#meet-jack-li');
+  await expect(homeStory).toHaveAttribute('data-dx-editor-state', 'hidden');
+  expect(await homeStory.textContent()).toContain('Meet Victor Li');
   expect(homeText).not.toMatch(/SQ\s+Drones|Jack Li|JACK LI|\bJack\b|\bJACK\b/i);
   await page.goto('/pages/about-sq-drones');
   await settle(page);
