@@ -33,7 +33,13 @@ export async function getPolicy(handle: string): Promise<ContentPage | null> {
 }
 
 export async function getHomeDocument(): Promise<SourceDocument> {
-  return homeData as SourceDocument;
+  const home = homeData as SourceDocument;
+  return {
+    ...home,
+    title: stripInactiveMarketplaceContent(home.title),
+    description: stripInactiveMarketplaceContent(home.description),
+    contentHtml: stripInactiveMarketplaceContent(home.contentHtml),
+  };
 }
 
 export async function getSiteLayoutSource(): Promise<SiteLayoutSource> {
