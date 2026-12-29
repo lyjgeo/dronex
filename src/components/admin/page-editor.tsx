@@ -379,7 +379,6 @@ import blogData from '../../../data/source/blog.json';
 import pageData from '../../../data/pages/index.json';
 import policyData from '../../../data/policies/index.json';
 import homeData from '../../../data/source/home.json';
-import { stripInactiveMarketplaceContent } from '../../lib/strip-inactive-marketplace-content';
 import { saveHomeSectionSource, savePageSource } from '../../lib/admin/source-editor-client';
 import { useAdmin } from '../admin-provider';
 import { AdminPageHeader } from './ui';
@@ -437,22 +436,8 @@ type DirectoryNode = {
   reference?: boolean;
 };
 
-const products = (productData as ProductRecord[]).map((product) => ({
-  ...product,
-  title: stripInactiveMarketplaceContent(product.title),
-  description: product.description ? stripInactiveMarketplaceContent(product.description) : product.description,
-  metaTitle: product.metaTitle ? stripInactiveMarketplaceContent(product.metaTitle) : product.metaTitle,
-  metaDescription: product.metaDescription ? stripInactiveMarketplaceContent(product.metaDescription) : product.metaDescription,
-  contentHtml: product.contentHtml ? stripInactiveMarketplaceContent(product.contentHtml) : product.contentHtml,
-}));
-const collections = (collectionData as CollectionRecord[]).map((collection) => ({
-  ...collection,
-  title: stripInactiveMarketplaceContent(collection.title),
-  metaTitle: stripInactiveMarketplaceContent(collection.metaTitle),
-  description: collection.description ? stripInactiveMarketplaceContent(collection.description) : collection.description,
-  contentHtml: collection.contentHtml ? stripInactiveMarketplaceContent(collection.contentHtml) : collection.contentHtml,
-  introHtml: collection.introHtml ? stripInactiveMarketplaceContent(collection.introHtml) : collection.introHtml,
-}));
+const products = productData as ProductRecord[];
+const collections = collectionData as CollectionRecord[];
 const articles = articleData as ContentRecord[];
 const blogIndex = blogData as ContentRecord;
 const pages = pageData as ContentRecord[];
