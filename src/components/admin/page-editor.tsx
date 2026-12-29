@@ -453,14 +453,7 @@ const collections = (collectionData as CollectionRecord[]).map((collection) => (
   contentHtml: collection.contentHtml ? stripInactiveMarketplaceContent(collection.contentHtml) : collection.contentHtml,
   introHtml: collection.introHtml ? stripInactiveMarketplaceContent(collection.introHtml) : collection.introHtml,
 }));
-const articles = (articleData as ContentRecord[]).map((article) => ({
-  ...article,
-  title: stripInactiveMarketplaceContent(article.title),
-  metaTitle: stripInactiveMarketplaceContent(article.metaTitle),
-  publishedLabel: article.publishedLabel ? stripInactiveMarketplaceContent(article.publishedLabel) : article.publishedLabel,
-  description: stripInactiveMarketplaceContent(article.description),
-  contentHtml: stripInactiveMarketplaceContent(article.contentHtml),
-}));
+const articles = articleData as ContentRecord[];
 const blogIndex = blogData as ContentRecord;
 const pages = pageData as ContentRecord[];
 const policies = policyData as ContentRecord[];
