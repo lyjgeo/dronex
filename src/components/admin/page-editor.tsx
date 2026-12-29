@@ -1159,7 +1159,7 @@ export function AdminPageEditor() {
       let saveResult: Awaited<ReturnType<typeof saveHomeSectionSource>>;
       let imageRegistrySource: string | null = null;
       let imageRegistryPath = selectedPath;
-      let imageRegistrySection = selected.moduleId ?? '';
+      const imageRegistrySection = selected.moduleId ?? '';
       if (selected.kind === 'home-module' && selected.moduleId) {
         let html = moduleHtml;
         if (selected.moduleId === 'meet-jack-li' && !advancedModuleEdited) {
