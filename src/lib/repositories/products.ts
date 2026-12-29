@@ -8,6 +8,9 @@ function cleanProduct(product: Product): Product {
   return {
     ...product,
     title: stripInactiveMarketplaceContent(product.title),
+    metaTitle: stripInactiveMarketplaceContent(product.metaTitle),
+    metaDescription: stripInactiveMarketplaceContent(product.metaDescription),
+    pageTitle: stripInactiveMarketplaceContent(product.pageTitle),
     description: stripInactiveMarketplaceContent(product.description),
     contentHtml: stripInactiveMarketplaceContent(product.contentHtml),
   };
