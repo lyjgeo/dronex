@@ -33,7 +33,6 @@ export function SiteAnalytics() {
     if (lastTrackedPath.current === pathname) return;
     lastTrackedPath.current = pathname;
 
-    let active = true;
     void fetch('/api/analytics/visit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -45,15 +44,13 @@ export function SiteAnalytics() {
         return (await response.json()) as SiteVisitStats;
       })
       .then((nextStats) => {
-        if (active && pathname === '/') setStats(nextStats);
+        if (pathname === '/') setStats(nextStats);
       })
       .catch(() => {
         // Analytics must never interfere with normal page navigation.
       });
 
-    return () => {
-      active = false;
-    };
+
   }, [pathname]);
 
   if (pathname !== '/') return null;
