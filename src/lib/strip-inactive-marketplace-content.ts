@@ -18,6 +18,5 @@ export function stripInactiveMarketplaceContent(html: string | undefined): strin
     .replace(/\s*<li\b[^>]*>[\s\S]*?\b(?:Alaska|Hawaii)\b[\s\S]*?<\/li>/gi, '')
     .replace(/\s*<p\b[^>]*>[\s\S]*?\b(?:Alaska|Hawaii)\b[\s\S]*?<\/p>/gi, '')
     .replace(/\s*<h[1-6]\b[^>]*>[\s\S]*?\b(?:Alaska|Hawaii)\b[\s\S]*?<\/h[1-6]>/gi, '')
-    .replace(/\b(?:Alaska|Hawaii)\b[^.!?]*(?:[.!?]|$)/gi, '')
-    .replace(/[^.!?]*\b(?:Alaska|Hawaii)\b[^.!?]*(?:[.!?]|$)/gi, '');
+    .replace(/[^<>.!?]*\b(?:Alaska|Hawaii)\b[^<>.!?]*(?:[.!?]|$)/gi, '');
 }
