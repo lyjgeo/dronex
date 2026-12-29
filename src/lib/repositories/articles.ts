@@ -1,7 +1,6 @@
 import articleData from '../../../data/articles/index.json';
 import blogData from '../../../data/source/blog.json';
 import type { ContentPage, SourceDocument } from '../types';
-import { stripInactiveMarketplaceContent } from '../strip-inactive-marketplace-content';
 
 const articles = articleData as ContentPage[];
 
@@ -20,10 +19,5 @@ export async function getRelatedArticles(article: ContentPage, limit = 3): Promi
 
 export async function getBlogDocument(): Promise<SourceDocument> {
   const blog = blogData as SourceDocument;
-  return {
-    ...blog,
-    title: stripInactiveMarketplaceContent(blog.title),
-    description: stripInactiveMarketplaceContent(blog.description),
-    contentHtml: stripInactiveMarketplaceContent(blog.contentHtml),
-  };
+  return blog;
 }
