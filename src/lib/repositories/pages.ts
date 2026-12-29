@@ -8,28 +8,18 @@ import { stripInactiveMarketplaceContent } from '../strip-inactive-marketplace-c
 const pages = pageData as ContentPage[];
 const policies = policyData as ContentPage[];
 
-function cleanPage(page: ContentPage): ContentPage {
-  return {
-    ...page,
-    title: stripInactiveMarketplaceContent(page.title),
-    metaTitle: stripInactiveMarketplaceContent(page.metaTitle),
-    description: stripInactiveMarketplaceContent(page.description),
-    contentHtml: stripInactiveMarketplaceContent(page.contentHtml),
-  };
-}
-
 export async function getPage(handle: string): Promise<ContentPage | null> {
   const page = pages.find((item) => item.handle === handle);
-  return page ? cleanPage(page) : null;
+  return page ?? null;
 }
 
 export async function listPages(): Promise<ContentPage[]> {
-  return pages.map(cleanPage);
+  return pages;
 }
 
 export async function getPolicy(handle: string): Promise<ContentPage | null> {
   const policy = policies.find((item) => item.handle === handle);
-  return policy ? cleanPage(policy) : null;
+  return policy ?? null;
 }
 
 export async function getHomeDocument(): Promise<SourceDocument> {
