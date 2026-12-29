@@ -7,6 +7,7 @@ const corsHeaders = {
 };
 
 type JsonObject = Record<string, unknown>;
+type SupabaseClient = ReturnType<typeof createClient>;
 
 type ImageProcessResult = {
   image: number;
@@ -301,7 +302,7 @@ async function discoverOfficialDirectoryCandidates(product: { name: string; slug
   return { urls: [...new Set(ranked.map((item) => item.url))].slice(0, 20), attempts };
 }
 
-async function findIndexedOfficialUrls(supabase: any, product: { name: string; slug: string }): Promise<string[]> {
+async function findIndexedOfficialUrls(supabase: SupabaseClient, product: { name: string; slug: string }): Promise<string[]> {
   const parts = product.slug.toLowerCase().replace(/^dji-/, "").split("-").filter(Boolean);
   const phrases = new Set<string>();
   if (parts.length) phrases.add(parts.join("-"));
@@ -382,7 +383,7 @@ async function findIndexedOfficialUrls(supabase: any, product: { name: string; s
     .slice(0, 120);
 }
 
-async function runOfficialSitemapWorker(supabase: any): Promise<Record<string, unknown>> {
+async function runOfficialSitemapWorker(supabase: SupabaseClient): Promise<Record<string, unknown>> {
   const roots = [
     "https://www.dji.com/robots.txt",
     "https://enterprise.dji.com/robots.txt",
