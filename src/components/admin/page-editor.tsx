@@ -379,6 +379,7 @@ import blogData from '../../../data/source/blog.json';
 import pageData from '../../../data/pages/index.json';
 import policyData from '../../../data/policies/index.json';
 import homeData from '../../../data/source/home.json';
+import { getSupabaseClient } from '../../lib/supabase/client';
 import { saveHomeSectionSource, savePageSource } from '../../lib/admin/source-editor-client';
 import { useAdmin } from '../admin-provider';
 import { AdminPageHeader } from './ui';
@@ -1478,8 +1479,7 @@ export function AdminPageEditor() {
                   <textarea rows={3} maxLength={2000} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
                 </EditorField>
 
-                {selected.kind !== "home-module" && selected.kind !== "hero" && selected.kind !== "utility" ? (
-                  <div className="space-y-4">
+                <div className="space-y-4">
                     <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
                       <div className="font-semibold">页面可视化编辑</div>
                       <div className="mt-1">
@@ -1626,20 +1626,7 @@ export function AdminPageEditor() {
                       </div>
                     </details>
                   </div>
-                ) : (
-                  <EditorField label={selected.kind === "collection" ? "分类介绍 HTML" : "正文 HTML"}>
-                    <textarea
-                      value={form.contentHtml}
-                      onChange={(event) => setForm((current) => ({
-                        ...current,
-                        contentHtml: event.target.value
-                      }))}
-                      rows={18}
-                      spellCheck={false}
-                      className="w-full rounded-md border px-3 py-2 font-mono text-xs"
-                    />
-                  </EditorField>
-                )}
+
 
               </div>
               <div className="dx-admin-settings-actions">
