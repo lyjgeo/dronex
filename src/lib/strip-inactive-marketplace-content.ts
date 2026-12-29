@@ -17,7 +17,7 @@ export function stripInactiveMarketplaceContent(html: string | undefined): strin
     .replaceAll('626-702-1560', '+86-17361220132')
     .replace(/In stock in California/gi, 'In stock in Hong Kong')
     .replace(/Ships from our California warehouse/gi, 'Ships from our Hong Kong warehouse')
-    .replace(/\\s*\\(?\\b(?:Alaska|Hawaii)\\b[^<>.!?]*(?:flat\\s*\\$100|\\$100\\s+(?:flat|per\\s+order))[^<>.!?]*\\)?/gi, '')
+    .replace(/\s*\(?\b(?:Alaska|Hawaii)\b[^<>.!?]*(?:flat\s*\$100|\$100\s+(?:flat|per\s+order))[^<>.!?]*\)?/gi, '')
     .replace(/\s*<a\b(?=[^>]*class=["'][^"']*\bsqsb-card\b)(?=[^>]*href=["'][^"']*sq-shield-returns)[^>]*>[\s\S]*?<\/a>/gi, '')
     .replace(/\s*<details\b(?=[^>]*id=["']sq-shield-returns["'])[^>]*>[\s\S]*?<\/details>/gi, '')
     .replace(/<h3[^>]*>\s*4\.\s*30-Day Unused Return Policy\s*<\/h3>[\s\S]*?(?=<h3[^>]*>\s*5\.\s*1-Year DX Hardware Warranty\s*<\/h3>)/gi, '')
