@@ -11,6 +11,7 @@ function cleanArticle(article: ContentPage): ContentPage {
     title: stripInactiveMarketplaceContent(article.title),
     metaTitle: stripInactiveMarketplaceContent(article.metaTitle),
     description: stripInactiveMarketplaceContent(article.description),
+    publishedLabel: stripInactiveMarketplaceContent(article.publishedLabel),
     contentHtml: stripInactiveMarketplaceContent(article.contentHtml),
   };
 }
