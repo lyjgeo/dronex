@@ -7,6 +7,7 @@ const products = productData as Product[];
 function cleanProduct(product: Product): Product {
   return {
     ...product,
+    title: stripInactiveMarketplaceContent(product.title),
     description: stripInactiveMarketplaceContent(product.description),
     contentHtml: stripInactiveMarketplaceContent(product.contentHtml),
   };
