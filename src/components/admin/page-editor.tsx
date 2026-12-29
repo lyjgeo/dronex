@@ -462,20 +462,8 @@ const articles = (articleData as ContentRecord[]).map((article) => ({
   contentHtml: stripInactiveMarketplaceContent(article.contentHtml),
 }));
 const blogIndex = blogData as ContentRecord;
-const pages = (pageData as ContentRecord[]).map((page) => ({
-  ...page,
-  title: stripInactiveMarketplaceContent(page.title),
-  metaTitle: stripInactiveMarketplaceContent(page.metaTitle),
-  description: stripInactiveMarketplaceContent(page.description),
-  contentHtml: stripInactiveMarketplaceContent(page.contentHtml),
-}));
-const policies = (policyData as ContentRecord[]).map((policy) => ({
-  ...policy,
-  title: stripInactiveMarketplaceContent(policy.title),
-  metaTitle: stripInactiveMarketplaceContent(policy.metaTitle),
-  description: stripInactiveMarketplaceContent(policy.description),
-  contentHtml: stripInactiveMarketplaceContent(policy.contentHtml),
-}));
+const pages = pageData as ContentRecord[];
+const policies = policyData as ContentRecord[];
 const rawHome = homeData as HomeRecord;
 const home = {
   ...rawHome,
