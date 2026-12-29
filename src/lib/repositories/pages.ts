@@ -9,7 +9,13 @@ const pages = pageData as ContentPage[];
 const policies = policyData as ContentPage[];
 
 function cleanPage(page: ContentPage): ContentPage {
-  return { ...page, contentHtml: stripInactiveMarketplaceContent(page.contentHtml) };
+  return {
+    ...page,
+    title: stripInactiveMarketplaceContent(page.title),
+    metaTitle: stripInactiveMarketplaceContent(page.metaTitle),
+    description: stripInactiveMarketplaceContent(page.description),
+    contentHtml: stripInactiveMarketplaceContent(page.contentHtml),
+  };
 }
 
 export async function getPage(handle: string): Promise<ContentPage | null> {
