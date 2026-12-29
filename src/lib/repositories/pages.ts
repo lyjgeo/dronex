@@ -9,7 +9,13 @@ const pages = pageData as ContentPage[];
 const policies = policyData as ContentPage[];
 
 function cleanPage(page: ContentPage): ContentPage {
-  return { ...page, contentHtml: stripInactiveMarketplaceContent(page.contentHtml) };
+  return {
+    ...page,
+    title: stripInactiveMarketplaceContent(page.title),
+    metaTitle: stripInactiveMarketplaceContent(page.metaTitle),
+    description: stripInactiveMarketplaceContent(page.description),
+    contentHtml: stripInactiveMarketplaceContent(page.contentHtml),
+  };
 }
 
 export async function getPage(handle: string): Promise<ContentPage | null> {
@@ -27,10 +33,21 @@ export async function getPolicy(handle: string): Promise<ContentPage | null> {
 }
 
 export async function getHomeDocument(): Promise<SourceDocument> {
-  return homeData as SourceDocument;
+  const home = homeData as SourceDocument;
+  return {
+    ...home,
+    title: stripInactiveMarketplaceContent(home.title),
+    metaTitle: stripInactiveMarketplaceContent(home.metaTitle),
+    description: stripInactiveMarketplaceContent(home.description),
+    contentHtml: stripInactiveMarketplaceContent(home.contentHtml),
+  };
 }
 
 export async function getSiteLayoutSource(): Promise<SiteLayoutSource> {
   const layout = layoutData as SiteLayoutSource;
-  return { ...layout, footerHtml: stripInactiveMarketplaceContent(layout.footerHtml) };
+  return {
+    ...layout,
+    headerHtml: stripInactiveMarketplaceContent(layout.headerHtml),
+    footerHtml: stripInactiveMarketplaceContent(layout.footerHtml),
+  };
 }

@@ -7,6 +7,10 @@ const products = productData as Product[];
 function cleanProduct(product: Product): Product {
   return {
     ...product,
+    title: stripInactiveMarketplaceContent(product.title),
+    metaTitle: stripInactiveMarketplaceContent(product.metaTitle),
+    metaDescription: stripInactiveMarketplaceContent(product.metaDescription),
+    pageTitle: stripInactiveMarketplaceContent(product.pageTitle),
     description: stripInactiveMarketplaceContent(product.description),
     contentHtml: stripInactiveMarketplaceContent(product.contentHtml),
   };
@@ -30,10 +34,10 @@ export async function searchProducts(query: string): Promise<Product[]> {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return [];
   return products.filter((product) => [
-    product.title,
+    stripInactiveMarketplaceContent(product.title),
     product.vendor,
     product.type,
     stripInactiveMarketplaceContent(product.description).replace(/<[^>]*>/g, ' '),
     ...product.tags,
-  ].join(' ').toLowerCase().includes(normalized));
+  ].join(' ').toLowerCase().includes(normalized)).map(cleanProduct);
 }

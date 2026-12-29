@@ -390,6 +390,7 @@ type ProductRecord = {
   handle: string;
   title: string;
   path?: string;
+  description?: string;
   contentHtml?: string;
   metaTitle?: string;
   metaDescription?: string;
@@ -438,17 +439,50 @@ type DirectoryNode = {
 
 const products = (productData as ProductRecord[]).map((product) => ({
   ...product,
+  title: stripInactiveMarketplaceContent(product.title),
+  description: product.description ? stripInactiveMarketplaceContent(product.description) : product.description,
+  metaTitle: product.metaTitle ? stripInactiveMarketplaceContent(product.metaTitle) : product.metaTitle,
+  metaDescription: product.metaDescription ? stripInactiveMarketplaceContent(product.metaDescription) : product.metaDescription,
   contentHtml: product.contentHtml ? stripInactiveMarketplaceContent(product.contentHtml) : product.contentHtml,
 }));
-const collections = collectionData as CollectionRecord[];
-const articles = articleData as ContentRecord[];
+const collections = (collectionData as CollectionRecord[]).map((collection) => ({
+  ...collection,
+  title: stripInactiveMarketplaceContent(collection.title),
+  metaTitle: stripInactiveMarketplaceContent(collection.metaTitle),
+  description: collection.description ? stripInactiveMarketplaceContent(collection.description) : collection.description,
+  contentHtml: collection.contentHtml ? stripInactiveMarketplaceContent(collection.contentHtml) : collection.contentHtml,
+  introHtml: collection.introHtml ? stripInactiveMarketplaceContent(collection.introHtml) : collection.introHtml,
+}));
+const articles = (articleData as ContentRecord[]).map((article) => ({
+  ...article,
+  title: stripInactiveMarketplaceContent(article.title),
+  metaTitle: stripInactiveMarketplaceContent(article.metaTitle),
+  publishedLabel: article.publishedLabel ? stripInactiveMarketplaceContent(article.publishedLabel) : article.publishedLabel,
+  description: stripInactiveMarketplaceContent(article.description),
+  contentHtml: stripInactiveMarketplaceContent(article.contentHtml),
+}));
 const blogIndex = blogData as ContentRecord;
 const pages = (pageData as ContentRecord[]).map((page) => ({
   ...page,
+  title: stripInactiveMarketplaceContent(page.title),
+  metaTitle: stripInactiveMarketplaceContent(page.metaTitle),
+  description: stripInactiveMarketplaceContent(page.description),
   contentHtml: stripInactiveMarketplaceContent(page.contentHtml),
 }));
-const policies = policyData as ContentRecord[];
-const home = homeData as HomeRecord;
+const policies = (policyData as ContentRecord[]).map((policy) => ({
+  ...policy,
+  title: stripInactiveMarketplaceContent(policy.title),
+  metaTitle: stripInactiveMarketplaceContent(policy.metaTitle),
+  description: stripInactiveMarketplaceContent(policy.description),
+  contentHtml: stripInactiveMarketplaceContent(policy.contentHtml),
+}));
+const rawHome = homeData as HomeRecord;
+const home = {
+  ...rawHome,
+  title: stripInactiveMarketplaceContent(rawHome.title),
+  description: stripInactiveMarketplaceContent(rawHome.description),
+  contentHtml: stripInactiveMarketplaceContent(rawHome.contentHtml),
+};
 
 const homepageModules = [
   ['sq-kit-picks', '商品套装精选'],
