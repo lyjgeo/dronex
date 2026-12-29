@@ -3,7 +3,6 @@ import policyData from '../../../data/policies/index.json';
 import homeData from '../../../data/source/home.json';
 import layoutData from '../../../data/source/layout.json';
 import type { ContentPage, SiteLayoutSource, SourceDocument } from '../types';
-import { stripInactiveMarketplaceContent } from '../strip-inactive-marketplace-content';
 
 const pages = pageData as ContentPage[];
 const policies = policyData as ContentPage[];
@@ -24,13 +23,7 @@ export async function getPolicy(handle: string): Promise<ContentPage | null> {
 
 export async function getHomeDocument(): Promise<SourceDocument> {
   const home = homeData as SourceDocument;
-  return {
-    ...home,
-    title: stripInactiveMarketplaceContent(home.title),
-    metaTitle: stripInactiveMarketplaceContent(home.metaTitle),
-    description: stripInactiveMarketplaceContent(home.description),
-    contentHtml: stripInactiveMarketplaceContent(home.contentHtml),
-  };
+  return home;
 }
 
 export async function getSiteLayoutSource(): Promise<SiteLayoutSource> {
