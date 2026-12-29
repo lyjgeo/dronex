@@ -9,6 +9,7 @@ function cleanCollection(collection: Collection): Collection {
   return {
     ...collection,
     title: stripInactiveMarketplaceContent(collection.title),
+    metaTitle: stripInactiveMarketplaceContent(collection.metaTitle),
     description: stripInactiveMarketplaceContent(collection.description),
     contentHtml: stripInactiveMarketplaceContent(collection.contentHtml),
     introHtml: stripInactiveMarketplaceContent(collection.introHtml),
