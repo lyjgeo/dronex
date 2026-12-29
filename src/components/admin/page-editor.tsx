@@ -458,12 +458,7 @@ const blogIndex = blogData as ContentRecord;
 const pages = pageData as ContentRecord[];
 const policies = policyData as ContentRecord[];
 const rawHome = homeData as HomeRecord;
-const home = {
-  ...rawHome,
-  title: stripInactiveMarketplaceContent(rawHome.title),
-  description: stripInactiveMarketplaceContent(rawHome.description),
-  contentHtml: stripInactiveMarketplaceContent(rawHome.contentHtml),
-};
+const home = rawHome;
 
 const homepageModules = [
   ['sq-kit-picks', '商品套装精选'],
