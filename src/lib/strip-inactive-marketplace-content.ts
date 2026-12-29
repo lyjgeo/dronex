@@ -31,5 +31,6 @@ export function stripInactiveMarketplaceContent(html: string | undefined): strin
     .replace(/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/g, 'grid-template-columns:repeat(3,minmax(0,1fr))')
     .replace(/,\s*,/g, ',')
     .replace(/^\s*30[- ]day(?:s)?\s+unused\s+returns?:[^\r\n]*(?:\r?\n|$)/gim, '')
+    .replace(/^[^\r\n]*unused,\s*unflown equipment[^\r\n]*can be returned[^\r\n]*(?:\r?\n|$)/gim, '')
     .replace(/\s{2,}/g, ' ');
 }
