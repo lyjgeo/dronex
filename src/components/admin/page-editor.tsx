@@ -390,6 +390,7 @@ type ProductRecord = {
   handle: string;
   title: string;
   path?: string;
+  description?: string;
   contentHtml?: string;
   metaTitle?: string;
   metaDescription?: string;
@@ -439,11 +440,15 @@ type DirectoryNode = {
 const products = (productData as ProductRecord[]).map((product) => ({
   ...product,
   title: stripInactiveMarketplaceContent(product.title),
+  description: product.description ? stripInactiveMarketplaceContent(product.description) : product.description,
+  metaTitle: product.metaTitle ? stripInactiveMarketplaceContent(product.metaTitle) : product.metaTitle,
+  metaDescription: product.metaDescription ? stripInactiveMarketplaceContent(product.metaDescription) : product.metaDescription,
   contentHtml: product.contentHtml ? stripInactiveMarketplaceContent(product.contentHtml) : product.contentHtml,
 }));
 const collections = (collectionData as CollectionRecord[]).map((collection) => ({
   ...collection,
   title: stripInactiveMarketplaceContent(collection.title),
+  metaTitle: stripInactiveMarketplaceContent(collection.metaTitle),
   description: collection.description ? stripInactiveMarketplaceContent(collection.description) : collection.description,
   contentHtml: collection.contentHtml ? stripInactiveMarketplaceContent(collection.contentHtml) : collection.contentHtml,
   introHtml: collection.introHtml ? stripInactiveMarketplaceContent(collection.introHtml) : collection.introHtml,
@@ -452,6 +457,7 @@ const articles = (articleData as ContentRecord[]).map((article) => ({
   ...article,
   title: stripInactiveMarketplaceContent(article.title),
   metaTitle: stripInactiveMarketplaceContent(article.metaTitle),
+  publishedLabel: article.publishedLabel ? stripInactiveMarketplaceContent(article.publishedLabel) : article.publishedLabel,
   description: stripInactiveMarketplaceContent(article.description),
   contentHtml: stripInactiveMarketplaceContent(article.contentHtml),
 }));
