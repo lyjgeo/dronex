@@ -102,3 +102,16 @@ body:has(.menu-drawer-container[open]),body.sq-cart-open{overflow:hidden}
 }
 @media(max-width:390px){.sq-product-grid{gap:20px 8px}.sq-product-card__title{font-size:12px}.sq-collection-count{font-size:12px}.sq-collection-sort select{max-width:180px}}
 @media(prefers-reduced-motion:reduce){.sq-local-cart__drawer,.sq-local-cart__overlay,.sq-product-card__media img{transition:none}}
+
+/* Keep desktop dropdown choices compact and left-aligned. */
+@media screen and (min-width: 750px) {
+  header-component .menu-list__submenu,
+  header-component .menu-list__submenu-inner {
+    text-align: left !important;
+  }
+  header-component .menu-list__submenu .menu-list__link,
+  header-component .menu-list__submenu .menu-list__list-item {
+    justify-content: flex-start !important;
+    text-align: left !important;
+  }
+}
