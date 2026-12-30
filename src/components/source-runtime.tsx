@@ -227,8 +227,15 @@ export function SourceRuntime() {
     for (const item of menuItems) {
       const button = item.querySelector(':scope > .menu-list__trigger .menu-list__disclosure');
       if (!button) continue;
-      const open = () => setSubmenu(item, true);
-      const close = () => setSubmenu(item, false);
+      let closeTimer: number | undefined;
+      const open = () => {
+        window.clearTimeout(closeTimer);
+        setSubmenu(item, true);
+      };
+      const close = () => {
+        window.clearTimeout(closeTimer);
+        closeTimer = window.setTimeout(() => setSubmenu(item, false), 400);
+      };
       const toggle = (event: Event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -241,6 +248,7 @@ export function SourceRuntime() {
       cleanups.push(() => {
         item.removeEventListener('pointerenter', open);
         item.removeEventListener('pointerleave', close);
+        window.clearTimeout(closeTimer);
         item.removeEventListener('focusin', open);
         button.removeEventListener('click', toggle);
       });
