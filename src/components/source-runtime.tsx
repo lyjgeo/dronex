@@ -188,6 +188,13 @@ function openMediaDialog(button: Element) {
 export function SourceRuntime() {
   useEffect(() => {
     const cleanups: Array<() => void> = [];
+    const removeEbayReviews = () => {
+      document.querySelectorAll('.sq-ebay').forEach((element) => element.remove());
+    };
+    removeEbayReviews();
+    const ebayReviewsObserver = new MutationObserver(removeEbayReviews);
+    ebayReviewsObserver.observe(document.documentElement, { childList: true, subtree: true });
+    cleanups.push(() => ebayReviewsObserver.disconnect());
     const shopifyWindow = window as unknown as { Shopify?: { routes?: { root?: string } } };
     shopifyWindow.Shopify = { ...shopifyWindow.Shopify, routes: { ...shopifyWindow.Shopify?.routes, root: '/' } };
     const previousFetch = window.fetch;
