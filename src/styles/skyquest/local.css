@@ -115,3 +115,8 @@ body:has(.menu-drawer-container[open]),body.sq-cart-open{overflow:hidden}
     text-align: left !important;
   }
 }
+
+
+/* Keep remaining product assurance cards evenly aligned after removing legacy return card. */
+.sqsb .sqsb-in{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))!important;align-items:stretch}
+.sqsb .sqsb-card{min-width:0;height:100%;box-sizing:border-box}
